@@ -410,7 +410,7 @@ fun CertificateShareCard(cert: GiftCertificate, prod: Boolean) {
             if (cert.wish.isNotBlank()) Text("«${cert.wish}»", color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 4)
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.35f)))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(cert.code.orEmpty(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+                Text(cert.code.orEmpty(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
                 cert.expiresText?.let { Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
             }
         }

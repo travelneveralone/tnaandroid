@@ -1249,6 +1249,16 @@ class TnaRepository(
         json.parseToJsonElement(raw).jsonObjectOrNull()?.get("certificate")?.jsonObjectOrNull()?.let { certificate(it) }
     }.getOrNull()
 
+    /** Drops an unpaid order; the server asks the bank first, so a payment that did
+     *  go through comes back as a paid certificate instead. */
+    suspend fun cancelCertificate(id: UUID): GiftCertificate? = runCatching {
+        val raw = api.function("buy-certificate", buildJsonObject {
+            put("action", "cancel")
+            put("id", id.toString())
+        }.toString())
+        json.parseToJsonElement(raw).jsonObjectOrNull()?.get("certificate")?.jsonObjectOrNull()?.let { certificate(it) }
+    }.getOrNull()
+
     suspend fun myCertificates(): List<GiftCertificate> = runCatching {
         val raw = api.get("gift_certificates", listOf(
             "select" to "id,code,pin,amount,status,recipient_name,wish,expires_on,payment_url,refunded_at",

@@ -1,6 +1,8 @@
 package com.travelneveralone.tna
 
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.CreditCard
+import java.util.UUID
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ChevronRight
@@ -817,6 +819,7 @@ private class CertificatePurchase {
     var mine by mutableStateOf<List<GiftCertificate>>(emptyList())
     var submitting by mutableStateOf(false)
     var checking by mutableStateOf(false)
+    var cancelling by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
 
     val amountValue: Int get() = amount.filter { it.isDigit() }.toIntOrNull() ?: 0
@@ -834,6 +837,13 @@ fun CertificateSheet(app: AppModel) {
         state.name = app.account.name
         if (app.account.phone.isNotBlank()) state.phone = app.account.phone
         state.mine = app.repo.myCertificates()
+        // An order left unpaid (bank page closed, app killed) is asked about right away:
+        // paid ones turn active, expired links turn cancelled (iOS loadMine).
+        val unpaid = state.mine.filter { it.status == "pending" }
+        if (unpaid.isNotEmpty()) {
+            val changed = unpaid.map { app.repo.certificateStatus(it.id) }.any { it != null && it.status != "pending" }
+            if (changed) state.mine = app.repo.myCertificates()
+        }
         // Someone who already has certificates lands on them, not on a form.
         if (!state.opened && state.mine.isNotEmpty() && state.stage == "form") state.stage = "list"
         state.opened = true
@@ -855,11 +865,43 @@ fun CertificateSheet(app: AppModel) {
             state.checking = false
         }
     }
+    /** Drops an unpaid order; a payment that went through after all shows the paid card. */
+    fun cancel(id: UUID) {
+        if (state.cancelling) return
+        state.cancelling = true
+        scope.launch {
+            val fresh = app.repo.cancelCertificate(id)
+            state.mine = app.repo.myCertificates()
+            if (fresh?.status == "paid") {
+                state.certificate = fresh; state.stage = "done"
+            } else if (state.certificate?.id == id || state.stage == "awaiting") {
+                state.certificate = null
+                state.stage = if (state.mine.isNotEmpty()) "list" else "form"
+            }
+            state.cancelling = false
+            viewing = null
+        }
+    }
     viewing?.let { cert ->
         SheetColumn {
             Text("← Назад", color = TnaColor.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.pressable { viewing = null })
             CertificateCard(cert, app.isProd)
             if (cert.status == "paid") ShareCertificate(cert, app.isProd)
+            if (cert.status == "pending") {
+                Text("Заказ не оплачен. Ссылка на оплату действует сутки, потом заказ отменится сам.", color = TnaColor.subtle, fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                cert.paymentUrl?.let { url ->
+                    PrimaryButton("Оплатить", icon = Icons.Filled.CreditCard) {
+                        viewing = null
+                        state.error = null
+                        state.certificate = cert
+                        state.stage = "awaiting"
+                        open(url)
+                    }
+                }
+                Text(if (state.cancelling) "Отменяем…" else "Отменить заказ", color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().pressable(enabled = !state.cancelling) { cancel(cert.id) }.padding(6.dp))
+            }
         }
         return
     }
@@ -869,9 +911,19 @@ fun CertificateSheet(app: AppModel) {
             Text("ЖДЁМ ОПЛАТУ", style = displayStyle(30))
             Text("После оплаты банк вернёт тебя сюда - сертификат активируется сам.", color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
             Gap(20)
-            PrimaryButton(if (state.checking) "Проверяем…" else "Я оплатил(а)", enabled = !state.checking, icon = Icons.Filled.CheckCircle) { check() }
-            Text("Открыть страницу оплаты ещё раз", color = TnaColor.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.pressable { state.certificate?.paymentUrl?.let { open(it) } }.padding(6.dp))
+            state.certificate?.paymentUrl?.let { url ->
+                PrimaryButton("Перейти к оплате", icon = Icons.Filled.CreditCard) { open(url) }
+            }
+            Text(if (state.checking) "Проверяем…" else "Я уже оплатил(а) - проверить", color = TnaColor.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.pressable(enabled = !state.checking) { check() }.padding(6.dp))
+            state.certificate?.id?.let { id ->
+                Text(if (state.cancelling) "Отменяем…" else "Отменить заказ", color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.pressable(enabled = !state.cancelling) { cancel(id) }.padding(6.dp))
+            }
+            if (state.mine.isNotEmpty()) {
+                Text("К моим сертификатам", color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.pressable { state.stage = "list" }.padding(6.dp))
+            }
         }
         "done" -> SheetColumn {
             state.certificate?.let { cert ->
@@ -1056,7 +1108,8 @@ private fun CertificateCard(cert: GiftCertificate, prod: Boolean) {
                 var pinShown by remember(cert.id) { mutableStateOf(false) }
                 Text("PIN", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (cert.pin.isBlank()) "-" else if (pinShown) cert.pin else "••••",
+                    // The PIN means nothing until the money arrives.
+                    if (cert.pin.isBlank() || cert.status != "paid") "-" else if (pinShown) cert.pin else "••••",
                     color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.pressable(0.95f, enabled = cert.pin.isNotBlank()) { pinShown = !pinShown },
                 )
