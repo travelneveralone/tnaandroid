@@ -15,12 +15,12 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.travelneveralone.tna"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.travelneveralone.android"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // Build number like iOS: YYMMDD.HHMM, set by scripts/build.sh. It is what
         // testers read at the bottom of Profile and type into bug reports, so
         // every build must differ; a build from Android Studio shows "dev".
