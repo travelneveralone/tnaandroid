@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Builds the Android app for one environment. Usually called as `tna android beta|prod`.
 #
-#   build.sh beta   APK "TNA β" (com.travelneveralone.android.beta), beta backend - for us, not clients
+#   build.sh beta   "TNA β" (com.travelneveralone.android.beta), beta backend - for us, not clients.
+#                   With keystore.properties: signed AAB for the Play app "TNA β", Internal
+#                   testing only; without it: debug APK to send directly
 #   build.sh prod   with keystore.properties: signed AAB for Google Play (upload it by hand
 #                   in Play Console - there is no API upload yet);
 #                   without it: APK "TNA" (com.travelneveralone.android), prod backend,
 #                   the file you send to people directly (see ДИСТРИБУЦИЯ.md)
 #
-# Nothing is uploaded anywhere: there is no Play account yet. The script builds,
+# Nothing is uploaded anywhere: Play uploads are by hand. The script builds,
 # copies the result to TNA-<env>-<build>.<apk|aab> next to Gradle's output,
 # prints where that file is and opens it in Finder.
 set -euo pipefail
@@ -39,6 +41,12 @@ elif [ "$ENV" = prod ]; then
   ./gradlew "${GRADLE_BUILD_ARGS[@]}" :app:assembleProdDebug
   OUT="app/build/outputs/apk/prod/debug/app-prod-debug.apk"
   NOTE="no keystore.properties, so this is the direct-install APK, not a Play build"
+elif [ -f keystore.properties ]; then
+  # Beta is its own Play app (com.travelneveralone.android.beta), shipped only on
+  # the Internal testing track - the Android twin of the iOS "TNA Beta" TestFlight app.
+  ./gradlew "${GRADLE_BUILD_ARGS[@]}" :app:bundleBetaRelease
+  OUT="app/build/outputs/bundle/betaRelease/app-beta-release.aab"
+  NOTE="upload it in Play Console → TNA β → Internal testing → Create release (never Production)"
 else
   ./gradlew "${GRADLE_BUILD_ARGS[@]}" :app:assembleBetaDebug
   OUT="app/build/outputs/apk/beta/debug/app-beta-debug.apk"
