@@ -135,6 +135,12 @@ fun ProfileScreen(app: AppModel) {
         Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("TNA - заботливый проводник в мир путешествий", color = TnaColor.subtle, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Text("v ${appVersion(context)}", color = TnaColor.subtle.copy(alpha = 0.6f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            // Developer credit, same line as on the site, admin and board.
+            Text(
+                "Разработано slxl.nl",
+                color = TnaColor.subtle.copy(alpha = 0.6f), fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.pressable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://slxl.nl"))) }.padding(vertical = 4.dp),
+            )
         }
     }
     if (logoutAsk) {
