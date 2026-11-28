@@ -1122,10 +1122,7 @@ class TnaRepository(
         override suspend fun list(): List<LoginPhone>? =
             LoginPhonesWire.list(api.functionBody("login-phones", buildJsonObject { put("action", "list") }.toString()))
 
-        // code_length: this build takes 4 digits (a flash call). Without it the
-        // server keeps giving 6 digits by SMS (older builds).
-        override suspend fun sendCode(phone: String): LoginPhoneOutcome =
-            call("send") { put("phone", phone); put("code_length", LoginCode.LENGTH) }
+        override suspend fun sendCode(phone: String): LoginPhoneOutcome = call("send") { put("phone", phone) }
 
         override suspend fun confirm(code: String): LoginPhoneOutcome = call("confirm") { put("code", code) }
 

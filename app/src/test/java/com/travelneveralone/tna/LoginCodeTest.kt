@@ -8,7 +8,7 @@ import org.junit.Test
 /// Mirrors TNATests/Auth/LoginCodeTests.swift.
 class LoginCodeTest {
     /// A flash call carries only 3-4 digits, and the server is set to 4
-    /// (GOTRUE_SMS_OTP_LENGTH, login-phones code_length).
+    /// (GOTRUE_SMS_OTP_LENGTH, login-phones CODE_LENGTH).
     @Test fun codeIsFourDigits() {
         assertEquals(4, LoginCode.LENGTH)
         assertEquals(LoginCode.LENGTH, LoginPhonesFlow.CODE_LENGTH)

@@ -6,7 +6,7 @@ package com.travelneveralone.tna
 /// code, about 1.5 ₽ instead of ~10 ₽ for an SMS. Where an operator blocks such
 /// calls the same code comes as an SMS, so the screen has to mention both.
 /// Server side: GOTRUE_SMS_OTP_LENGTH (TNACloud server/docker-compose.tna.yml),
-/// `sms_otp_length` on beta (scripts/cloud.sh), login-phones `code_length`.
+/// `sms_otp_length` on beta (scripts/cloud.sh), login-phones CODE_LENGTH.
 object LoginCode {
     /// Digits in a code. The app signs in by itself once all are typed.
     const val LENGTH = 4
