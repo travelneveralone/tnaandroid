@@ -8,7 +8,7 @@
 #                   without it: APK "TNA" (com.travelneveralone.android), prod backend,
 #                   the file you send to people directly (see ДИСТРИБУЦИЯ.md)
 #
-# With play-service-account.json the bundle is uploaded to Internal testing,
+# With play-service-account.json the AAB is uploaded to Internal testing (see the end),
 # otherwise nothing is uploaded. The script builds,
 # copies the result to TNA-<env>-<build>.<apk|aab> next to Gradle's output,
 # prints where that file is and opens it in Finder.
@@ -55,13 +55,123 @@ fi
 
 [ -f "$OUT" ] || { echo "build finished but $OUT is missing" >&2; exit 1; }
 
-# With a Play service account key, a store bundle goes straight to Internal testing
-# (scripts/play-upload.mjs). TNA_NO_UPLOAD=1 builds without uploading.
+# With a Play service account key (play-service-account.json next to the project,
+# git-ignored, or $PLAY_KEY_PATH) a store bundle goes straight to Internal testing,
+# so testers get it from Google Play like a TestFlight build. TNA_NOTES sets the
+# "what's new" text, TNA_NO_UPLOAD=1 builds without uploading.
 if [ "${OUT##*.}" = aab ] && [ -z "${TNA_NO_UPLOAD:-}" ] && { [ -n "${PLAY_KEY_PATH:-}" ] || [ -f play-service-account.json ]; }; then
   PKG="com.travelneveralone.android"
   [ "$ENV" = beta ] && PKG="$PKG.beta"
-  node scripts/play-upload.mjs --package "$PKG" --aab "$OUT" --track internal \
-    --name "$TNA_BUILD" --notes "${TNA_NOTES:-Сборка $TNA_BUILD}"
+  PLAY_KEY_PATH="${PLAY_KEY_PATH:-$ROOT/play-service-account.json}" \
+    node --input-type=module - --package "$PKG" --aab "$OUT" --track internal \
+    --name "$TNA_BUILD" --notes "${TNA_NOTES:-Сборка $TNA_BUILD}" <<'PLAY_UPLOAD'
+// Google Play Developer API upload: edit -> bundle -> track release -> commit.
+// Auth is a service account invited in Play Console with "Release to testing tracks".
+import { createSign } from "node:crypto";
+import { readFileSync, existsSync } from "node:fs";
+
+const API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
+const UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications";
+// Play caps release notes at 500 characters per language.
+const NOTES_LIMIT = 500;
+
+function args() {
+  const out = { track: "internal" };
+  const argv = process.argv.slice(2).filter((x) => x !== "-");
+  for (let i = 0; i < argv.length; i += 2) {
+    const key = argv[i].replace(/^--/, "");
+    out[key] = argv[i + 1];
+  }
+  for (const required of ["package", "aab"]) {
+    if (!out[required]) throw new Error(`--${required} is required`);
+  }
+  return out;
+}
+
+function b64url(data) {
+  return Buffer.from(data).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+async function accessToken(keyPath) {
+  const key = JSON.parse(readFileSync(keyPath, "utf8"));
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = b64url(JSON.stringify({
+    iss: key.client_email,
+    scope: "https://www.googleapis.com/auth/androidpublisher",
+    aud: key.token_uri,
+    iat: now,
+    exp: now + 3600,
+  }));
+  const signer = createSign("RSA-SHA256");
+  signer.update(`${header}.${claims}`);
+  const jwt = `${header}.${claims}.${b64url(signer.sign(key.private_key))}`;
+  const res = await fetch(key.token_uri, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`token: ${res.status} ${JSON.stringify(body)}`);
+  return body.access_token;
+}
+
+async function call(token, method, url, { json, data } = {}) {
+  const headers = { Authorization: `Bearer ${token}` };
+  let body;
+  if (json) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
+  if (data) { headers["Content-Type"] = "application/octet-stream"; body = data; }
+  const res = await fetch(url, { method, headers, body });
+  const text = await res.text();
+  const parsed = text ? JSON.parse(text) : {};
+  if (!res.ok) {
+    const err = new Error(`${method} ${url.split("?")[0]}: ${res.status} ${parsed.error?.message || text}`);
+    err.apiMessage = parsed.error?.message || "";
+    throw err;
+  }
+  return parsed;
+}
+
+async function main() {
+  const a = args();
+  const keyPath = process.env.PLAY_KEY_PATH;
+  if (!existsSync(keyPath)) throw new Error(`no service account key at ${keyPath}`);
+  const aab = readFileSync(a.aab);
+  const token = await accessToken(keyPath);
+  const app = `${API}/${a.package}`;
+
+  const edit = await call(token, "POST", `${app}/edits`, { json: {} });
+  console.log(`uploading ${a.aab} (${(aab.length / 1048576).toFixed(1)} MB) to ${a.package}…`);
+  const bundle = await call(token, "POST", `${UPLOAD}/${a.package}/edits/${edit.id}/bundles?uploadType=media`, { data: aab });
+
+  const release = {
+    name: a.name || String(bundle.versionCode),
+    versionCodes: [String(bundle.versionCode)],
+    status: "completed",
+  };
+  if (a.notes) release.releaseNotes = [{ language: "ru-RU", text: a.notes.slice(0, NOTES_LIMIT) }];
+
+  let status = "completed";
+  try {
+    await call(token, "PUT", `${app}/edits/${edit.id}/tracks/${a.track}`, { json: { track: a.track, releases: [release] } });
+  } catch (err) {
+    // An app that was never published is a "draft app": Play only accepts draft
+    // releases there, which still need "Start rollout" pressed in the console.
+    if (!/draft app/i.test(err.apiMessage)) throw err;
+    status = "draft";
+    release.status = "draft";
+    await call(token, "PUT", `${app}/edits/${edit.id}/tracks/${a.track}`, { json: { track: a.track, releases: [release] } });
+  }
+  await call(token, "POST", `${app}/edits/${edit.id}:commit`);
+
+  console.log(`versionCode ${bundle.versionCode} is on the ${a.track} track of ${a.package}`);
+  if (status === "draft") {
+    console.log("Play saved it as a draft (the app is not published yet): Play Console → Testing → Internal testing → Edit release → Start rollout.");
+  }
+}
+
+main().catch((err) => { console.error(err.message); process.exit(1); });
+PLAY_UPLOAD
   NOTE="uploaded to Play Console → $PKG → Internal testing; testers get it from Google Play"
 fi
 
