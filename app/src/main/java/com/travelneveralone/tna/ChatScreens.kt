@@ -568,8 +568,10 @@ private fun ChatHeader(app: AppModel, thread: ChatThread) {
                 },
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
+                // Trip chats are «<tour> · <date>»: on one line the date - the part
+                // that tells two departures apart - was cut off (TNA-123).
                 Text(if (thread.isSupport) app.supportInfo.title else thread.title,
-                    color = TnaColor.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    color = TnaColor.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (thread.isSupport) SupportStatusLine(app.supportInfo)
                 else if (subtitle.isNotBlank()) Text(subtitle, color = TnaColor.subtle, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -993,7 +995,9 @@ private fun MessageMenu(app: AppModel, message: Message, thread: ChatThread, con
         // Moderation: only between participants; company ("TNA") messages have no personal author.
         if (!message.isMine && !message.asCompany && !thread.isSupport) {
             DropdownMenuItem(text = { Text("Пожаловаться") }, leadingIcon = { Icon(Icons.Filled.Report, null) }, onClick = { onDismiss(); app.reportMessage(message) })
-            if (message.authorId != null) {
+            // Blocking only in direct chats (TNA-126): in a trip chat it hid the
+            // guide for good while a direct chat with them stayed open.
+            if (message.authorId != null && ChatBlocking.canBlockAuthors(thread)) {
                 DropdownMenuItem(
                     text = { Text("Заблокировать", color = TnaColor.danger) },
                     leadingIcon = { Icon(Icons.Filled.Block, null, tint = TnaColor.danger) },
@@ -1016,6 +1020,9 @@ private fun InputBar(
     Column(Modifier.fillMaxWidth().background(TnaColor.bg.copy(alpha = 0.97f))) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(TnaColor.stroke))
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            app.openChat?.let { open ->
+                if (ChatBlocking.isPeerBlocked(open, app.blocked)) BlockedPeerBanner { app.unblockPeer(open) }
+            }
             app.editingMessage?.let {
                 ComposeBanner(Icons.Filled.Edit, "Редактирование", null) { app.cancelCompose() }
             }
@@ -1075,6 +1082,20 @@ private fun InputBar(
                 }
             }
         }
+    }
+}
+
+/// The caller blocked this person: their messages are hidden until undone (iOS `blockedPeerBanner`).
+@Composable
+private fun BlockedPeerBanner(onUnblock: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Block, null, tint = TnaColor.subtle, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Ты заблокировал(а) этого человека. Его сообщения скрыты", color = TnaColor.ink,
+            fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Text("Разблокировать", color = TnaColor.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.pressable(0.95f, onClick = onUnblock))
     }
 }
 

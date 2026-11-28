@@ -191,6 +191,12 @@ class AppLock(
         private const val ENABLED = "enabled"
         private const val OFFERED = "offered"
         const val REASON = "Войти в TNA"
+
+        /// An SMS sign-in into the same account a biometric sign-out had kept:
+        /// that person had the lock on, so it stays on without asking again
+        /// (TNA-132, iOS `AccountStore.signedBackIntoKeptAccount`).
+        fun signedBackIntoKeptAccount(keptPhone: String, signedInPhone: String): Boolean =
+            keptPhone.isNotEmpty() && PhoneNumber.digits(keptPhone) == PhoneNumber.digits(signedInPhone)
     }
 
     var isEnabled by mutableStateOf(flags.get(ENABLED) ?: false)

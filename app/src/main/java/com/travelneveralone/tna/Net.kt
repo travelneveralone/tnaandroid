@@ -325,7 +325,7 @@ class Postgrest(
                 if (cached) {
                     cache.readStale(cacheKey)?.let { return@withContext it }
                 }
-                throw TnaException("Сервер ответил $code. Запрос не прошёл - можно повторить")
+                throw TnaException("Сервер ответил $code. Запрос не прошёл - можно повторить", status = code)
             }
             if (cached) cache.write(cacheKey, text)
             text
@@ -354,7 +354,9 @@ class Postgrest(
     }
 }
 
-class TnaException(message: String) : Exception(message)
+/// [status] is the HTTP code when the server answered with an error, so a caller
+/// can turn a known refusal (e.g. 403 on a booking) into plain words.
+class TnaException(message: String, val status: Int? = null) : Exception(message)
 
 /// 401 PGRST303 about the token's time claims (`iat`/`nbf`): a clock skew between
 /// Auth and PostgREST, not a bad session. "JWT expired" is NOT matched - that one

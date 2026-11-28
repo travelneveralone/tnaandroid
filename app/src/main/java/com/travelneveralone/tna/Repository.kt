@@ -97,7 +97,7 @@ class TnaRepository(
             request.departureId?.let { put("departure_id", it.toString()) }
             put("source", "app")
         }.toString()
-        val created = api.post("bookings", body, prefer = "return=representation")
+        val created = bookingClosedMapping { api.post("bookings", body, prefer = "return=representation") }
         val bookingId = json.parseToJsonElement(created).arrayOrEmpty().firstOrNull()?.jsonObjectOrNull()?.str("id")
         // Link the checked certificate (TNACloud 0190): the server re-checks the PIN
         // and redeems it at prepayment. Best-effort, like iOS - the request is sent.
@@ -140,17 +140,20 @@ class TnaRepository(
             "expired" -> CertificateCheck.Expired to 0
             "cancelled" -> CertificateCheck.Cancelled to 0
             "pending" -> CertificateCheck.PendingPayment to 0
+            "locked" -> CertificateCheck.Locked to 0
             null -> CertificateCheck.Error to 0
             else -> CertificateCheck.NotFound to 0
         }
     }.getOrDefault(CertificateCheck.Error to 0)
 
     suspend fun joinWaitlist(departureId: UUID, name: String, phone: String) {
-        api.rpc("join_waitlist", buildJsonObject {
-            put("p_departure", departureId.toString())
-            put("p_name", name)
-            put("p_phone", phone)
-        }.toString())
+        bookingClosedMapping {
+            api.rpc("join_waitlist", buildJsonObject {
+                put("p_departure", departureId.toString())
+                put("p_name", name)
+                put("p_phone", phone)
+            }.toString())
+        }
     }
 
     suspend fun fetchBookings(): List<BookingSummary> {
@@ -566,6 +569,11 @@ class TnaRepository(
         runCatching {
             api.post("user_blocks", buildJsonObject { put("blocked_id", userId.toString()) }.toString(), prefer = "resolution=ignore-duplicates")
         }
+    }
+
+    /// Undoes [blockUser] (TNA-126). RLS «blocks own all» (0023) scopes it to the caller.
+    suspend fun unblockUser(userId: UUID) {
+        api.delete("user_blocks", listOf("blocked_id" to "eq.$userId"))
     }
 
     suspend fun blockedIds(): Set<UUID> = runCatching {
@@ -1464,3 +1472,17 @@ object CompanionFormat {
     private fun dateStr(iso: String): String =
         Dates.parseDay(iso)?.let { "%02d.%02d.%04d".format(it.dayOfMonth, it.monthValue, it.year) } ?: iso
 }
+
+/// Plain answer when the server refuses the booking itself (TNACloud 0140:
+/// blacklist trigger, errcode 42501 → PostgREST 403). Same text as iOS
+/// `BookingClosedError`.
+const val BOOKING_CLOSED_MESSAGE = "Записаться на этот тур не получится. Напиши нам в поддержку - разберёмся."
+
+/// Runs [body], turning a 403 from the bookings insert or `join_waitlist` into
+/// [BOOKING_CLOSED_MESSAGE]. Everything else is rethrown untouched.
+suspend fun <T> bookingClosedMapping(body: suspend () -> T): T =
+    try {
+        body()
+    } catch (error: TnaException) {
+        if (error.status == 403) throw TnaException(BOOKING_CLOSED_MESSAGE, status = 403) else throw error
+    }

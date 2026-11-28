@@ -562,6 +562,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         chatNotice = "Жалоба отправлена. Спасибо - мы проверим."
     }
 
+    /// Undo a block from the direct chat: their messages come back at once (TNA-126).
+    fun unblockPeer(thread: ChatThread) = viewModelScope.launch {
+        val peer = thread.otherUserId ?: return@launch
+        runCatching { repo.unblockUser(peer) }
+            .onSuccess {
+                blocked = blocked - peer
+                chatNotice = "Пользователь разблокирован"
+            }
+            .onFailure { chatNotice = "Не получилось. Проверь интернет и попробуй ещё раз" }
+    }
+
     fun blockAuthor(message: Message) = viewModelScope.launch {
         val author = message.authorId ?: return@launch
         repo.blockUser(author)
@@ -1232,6 +1243,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     codeCooldown.forgetLiveCode()
                     account.isRegistered = true
                     account.phone = PhoneNumber.pretty(loginPhone)
+                    // Same account the lock was on for at sign-out: keep it on rather
+                    // than offering it again (a dismissed offer used to switch it off).
+                    if (AppLock.signedBackIntoKeptAccount(account.quickPhone, loginPhone)) {
+                        appLock.restoreAfterQuickSignIn()
+                    }
                     // An SMS sign-in replaces whatever an earlier sign-out kept.
                     account.quickPhone = ""
                     canQuickSignIn = false

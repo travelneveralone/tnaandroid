@@ -501,3 +501,14 @@ object NewsText {
         return s.substring(0, 1).uppercase() + s.substring(1)
     }
 }
+
+/// Who may block whom in the chat menu (TNA-126, iOS `ChatViewModel.canBlockAuthors`).
+object ChatBlocking {
+    /// Only in direct chats. In a trip chat a block hid the guide's messages for
+    /// good while a direct chat with them stayed open; «Пожаловаться» is enough there.
+    fun canBlockAuthors(thread: ChatThread): Boolean = thread.kind == ChatThreadKind.Direct
+
+    /// A direct chat whose other person the caller has blocked: show «Разблокировать».
+    fun isPeerBlocked(thread: ChatThread, blocked: Set<java.util.UUID>): Boolean =
+        thread.kind == ChatThreadKind.Direct && thread.otherUserId?.let { it in blocked } == true
+}

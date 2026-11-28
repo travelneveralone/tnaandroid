@@ -241,6 +241,11 @@ data class BookingRequest(
 ) {
     val subject: String
         get() = listOf(tourName, departureLabel).filter { it.isNotEmpty() }.joinToString(" · ")
+
+    companion object {
+        /** Headline of a request from «Индивидуальный тур» (TNA-140, iOS `individualHeadline`). */
+        const val INDIVIDUAL_HEADLINE = "Индивидуальный тур"
+    }
 }
 
 enum class BookingStatus(val label: String, val color: Long) {
@@ -656,6 +661,8 @@ enum class CertificateCheck {
     Expired,
     Cancelled,
     PendingPayment,
+    /** 10 wrong PINs today (TNACloud 0203). */
+    Locked,
     Error;
 
     val userMessage: String?
@@ -666,6 +673,7 @@ enum class CertificateCheck {
             Expired -> "Срок действия сертификата истёк"
             Cancelled -> "Сертификат отменён"
             PendingPayment -> "Сертификат ещё не оплачен"
+            Locked -> "Слишком много неверных PIN за сегодня. Попробуй завтра или напиши нам в поддержку"
             Error -> "Не удалось проверить - можно повторить"
         }
 }

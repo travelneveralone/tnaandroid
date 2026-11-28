@@ -784,7 +784,10 @@ fun IndividualSheet(app: AppModel) {
                     val details = listOfNotNull("Направление: ${form.destination}", "Даты: ${form.datesText}", form.cert.detailsLine)
                     app.repo.submitBooking(
                         BookingRequest(
-                            tourName = "Индивидуальный тур: ${form.destination}",
+                            // amoCRM, the admin and the support chat show the headline
+                            // first: «Индивидуальный тур: Марокко · …» (TNA-140).
+                            tourName = form.destination,
+                            headline = BookingRequest.INDIVIDUAL_HEADLINE,
                             departureLabel = form.datesText,
                             name = form.name.trim(),
                             phone = PhoneNumber.e164(form.phone),

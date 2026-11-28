@@ -123,7 +123,8 @@ object TourMatchEngine {
         }
         val season = answers.season
         if (season != null && season != QuizSeason.Any) {
-            if (tour.seasons.contains(season.title)) score += 25
+            // By the share of departures in that season (TNA-96, iOS TourMatchEngine).
+            score += kotlin.math.round(25 * seasonShare(tour, season.title)).toInt()
         } else {
             score += 10
         }
@@ -140,6 +141,15 @@ object TourMatchEngine {
             score += 8
         }
         return score
+    }
+
+    /// Part of the tour's departures (0..1) that start in [season]. A tour
+    /// without dates counts as 0.5: it can't be ruled out, but a tour that
+    /// really runs then ranks above it (iOS `TourMatchEngine.seasonShare`).
+    fun seasonShare(tour: Tour, season: String): Double {
+        val dated = tour.departures.mapNotNull { dep -> dep.startsOn?.let { seasonName(it) } ?: seasonFromLabel(dep.label) }
+        if (dated.isEmpty()) return 0.5
+        return dated.count { it == season }.toDouble() / dated.size
     }
 }
 
