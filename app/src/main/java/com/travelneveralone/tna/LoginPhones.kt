@@ -62,7 +62,7 @@ object LoginPhonesWire {
     }
 }
 
-/// In-memory numbers for mock mode and tests. Any code works except "000000".
+/// In-memory numbers for mock mode and tests. Any code works except "0000".
 class MockLoginPhones(
     var phones: MutableList<LoginPhone> = mutableListOf(LoginPhone("+79990000001", true)),
 ) : LoginPhonesBackend {
@@ -78,7 +78,7 @@ class MockLoginPhones(
 
     override suspend fun confirm(code: String): LoginPhoneOutcome {
         val phone = pending ?: return LoginPhoneOutcome.Refused("Сначала запроси код")
-        if (code == "000000") return LoginPhoneOutcome.Refused("Неверный код")
+        if (code == "0000") return LoginPhoneOutcome.Refused("Неверный код")
         pending = null
         phones.add(LoginPhone(phone, false))
         return LoginPhoneOutcome.Ok(phones.toList())
@@ -109,7 +109,7 @@ class LoginPhonesFlow(
     companion object {
         /// Same cap as the server (login-phones-rules.mjs MAX_PHONES).
         const val MAX_PHONES = 5
-        const val CODE_LENGTH = 6
+        const val CODE_LENGTH = LoginCode.LENGTH
     }
 
     var phones by mutableStateOf<List<LoginPhone>>(emptyList())
@@ -190,7 +190,7 @@ class LoginPhonesFlow(
         if (busy) return
         val entered = code.filter(Char::isDigit)
         if (entered.length != CODE_LENGTH) {
-            error = "В коде 6 цифр"
+            error = "В коде 4 цифры"
             return
         }
         busy = true

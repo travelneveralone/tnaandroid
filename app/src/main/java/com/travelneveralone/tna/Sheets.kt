@@ -127,11 +127,10 @@ private fun TwoLineTitle(top: String, bottom: String, topSize: Int = 34, bottomS
 
 // MARK: - Login
 
-/// Digits in an SMS code (`GOTRUE_SMS_OTP_LENGTH`). Mock accepts "0000", so
-/// «Войти» still works from four digits.
-private const val LOGIN_CODE_LENGTH = 6
+/// Digits in a code (`GOTRUE_SMS_OTP_LENGTH`), see [LoginCode].
+private const val LOGIN_CODE_LENGTH = LoginCode.LENGTH
 
-/// Every code is a paid SMS, so the code step never asks for one it does not
+/// Every code is paid (a call or an SMS, see [LoginCode]), so the code step never asks for one it does not
 /// need (iOS `LoginView`, [CodeCooldown] in AppModel): «Отправить код ещё раз»
 /// shows after the server's 60 s pause with a live countdown until then;
 /// «Изменить номер» keeps the typed number, and the same number again reuses
@@ -174,8 +173,8 @@ fun LoginSheet(app: AppModel) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ВХОД", style = displayStyle(34))
                 Text(
-                    if (app.account.quickPhone.isEmpty()) "С возвращением! Код из SMS не понадобится"
-                    else "С возвращением! Аккаунт ${app.account.quickPhone}, код из SMS не понадобится",
+                    if (app.account.quickPhone.isEmpty()) "С возвращением! Код не понадобится"
+                    else "С возвращением! Аккаунт ${app.account.quickPhone}, код не понадобится",
                     color = TnaColor.subtle,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
@@ -204,7 +203,7 @@ fun LoginSheet(app: AppModel) {
             Text(
                 if (app.loginStep == 0) "Номер нужен, чтобы сохранять брони и находить твои прошлые поездки"
                 else if (app.loginCodeReused) "Код на этот номер уже отправлен, новый не нужен"
-                else "Отправили код на ${PhoneNumber.pretty(app.loginPhone)}",
+                else LoginCode.sentText(app.loginPhone),
                 color = TnaColor.subtle,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
@@ -247,16 +246,19 @@ fun LoginSheet(app: AppModel) {
             }
             ConsentFooter()
         } else {
-            LoginCodeField(app.loginCode) { typed ->
-                val digits = typed.filter { it in '0'..'9' }.take(LOGIN_CODE_LENGTH)
-                app.loginCode = digits
-                if (digits.length == LOGIN_CODE_LENGTH && !app.loginBusy && !app.loginIsTestNumber) {
-                    app.verifyCode { done = true }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LoginCodeField(app.loginCode) { typed ->
+                    val digits = typed.filter { it in '0'..'9' }.take(LOGIN_CODE_LENGTH)
+                    app.loginCode = digits
+                    if (digits.length == LOGIN_CODE_LENGTH && !app.loginBusy && !app.loginIsTestNumber) {
+                        app.verifyCode { done = true }
+                    }
                 }
+                Text(LoginCode.CALL_HINT, color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             PrimaryButton(
                 if (app.loginBusy) "Проверяем…" else "Войти",
-                enabled = !app.loginBusy && app.loginCode.length >= 4,
+                enabled = !app.loginBusy && app.loginCode.length >= LOGIN_CODE_LENGTH,
                 icon = Icons.Filled.Check,
             ) { app.verifyCode { done = true } }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -285,7 +287,8 @@ fun LoginSheet(app: AppModel) {
     }
 }
 
-/// The SMS code: digits only, focused at once so the keyboard is up.
+/// The code (from the caller's number or an SMS): digits only, focused at once
+/// so the keyboard is up.
 @Composable
 private fun LoginCodeField(value: String, onChange: (String) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
@@ -304,7 +307,7 @@ private fun LoginCodeField(value: String, onChange: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth().focusRequester(focus).clip(shape).background(TnaColor.surface).border(1.dp, TnaColor.stroke, shape).padding(horizontal = 16.dp, vertical = 12.dp),
         decorationBox = { inner ->
             Box {
-                if (value.isEmpty()) Text("Код из SMS", color = TnaColor.subtle, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                if (value.isEmpty()) Text(LoginCode.PLACEHOLDER, color = TnaColor.subtle, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 inner()
             }
         },

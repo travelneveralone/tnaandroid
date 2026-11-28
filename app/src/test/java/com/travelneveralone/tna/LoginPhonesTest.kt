@@ -47,7 +47,7 @@ class LoginPhonesTest {
         flow.startAdding()
         flow.sendCode("+79160000002")
         assertEquals(LoginPhonesFlow.Step.Code("+79160000002"), flow.step)
-        flow.code = "123456"
+        flow.code = "1234"
         flow.confirm()
         assertEquals(LoginPhonesFlow.Step.Numbers, flow.step)
         assertEquals(listOf("+79990000001", "+79160000002"), flow.phones.map { it.phone })
@@ -80,7 +80,7 @@ class LoginPhonesTest {
         val flow = LoginPhonesFlow(MockLoginPhones(mutableListOf(anya)))
         flow.startAdding()
         flow.sendCode("+79160000002")
-        flow.code = "000000"
+        flow.code = "0000"
         flow.confirm()
         assertEquals(LoginPhonesFlow.Step.Code("+79160000002"), flow.step)
         assertEquals("Неверный код", flow.error)

@@ -1156,7 +1156,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     account.quickPhone = ""
                     canQuickSignIn = false
                     if (loginNational.isEmpty() && keptPhone.isNotEmpty()) loginPhone = keptPhone
-                    loginError = "Вход по биометрии больше не действует. Нужен код из SMS"
+                    loginError = "Вход по биометрии больше не действует. Нужен код по номеру"
                 }
             }
             loginBusy = false

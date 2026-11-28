@@ -112,7 +112,8 @@ fun LoginPhonesSheet(app: AppModel) {
                 LinkText("Отмена", enabled = !flow.busy) { flow.cancelAdding() }
             }
             is LoginPhonesFlow.Step.Code -> {
-                Text("Отправили код на ${PhoneNumber.pretty(step.phone)}", color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(LoginCode.sentText(step.phone), color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(LoginCode.CALL_HINT, color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 CodeInput(flow.code) { flow.code = it.filter(Char::isDigit).take(LoginPhonesFlow.CODE_LENGTH) }
                 PrimaryButton(
                     if (flow.busy) "Проверяем…" else "Привязать номер",
@@ -166,7 +167,7 @@ private fun CodeInput(value: String, onChange: (String) -> Unit) {
             .padding(horizontal = 16.dp, vertical = 14.dp),
         decorationBox = { inner ->
             Box {
-                if (value.isEmpty()) Text("Код из SMS", color = TnaColor.subtle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                if (value.isEmpty()) Text(LoginCode.PLACEHOLDER, color = TnaColor.subtle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 inner()
             }
         },
