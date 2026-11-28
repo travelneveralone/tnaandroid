@@ -16,3 +16,4 @@ keystore.properties
 *.ap_
 *.hprof
 .kotlin
+play-service-account.json

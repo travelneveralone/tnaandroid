@@ -4,12 +4,12 @@
 #   build.sh beta   "TNA β" (com.travelneveralone.android.beta), beta backend - for us, not clients.
 #                   With keystore.properties: signed AAB for the Play app "TNA β", Internal
 #                   testing only; without it: debug APK to send directly
-#   build.sh prod   with keystore.properties: signed AAB for Google Play (upload it by hand
-#                   in Play Console - there is no API upload yet);
+#   build.sh prod   with keystore.properties: signed AAB for Google Play;
 #                   without it: APK "TNA" (com.travelneveralone.android), prod backend,
 #                   the file you send to people directly (see ДИСТРИБУЦИЯ.md)
 #
-# Nothing is uploaded anywhere: Play uploads are by hand. The script builds,
+# With play-service-account.json the bundle is uploaded to Internal testing,
+# otherwise nothing is uploaded. The script builds,
 # copies the result to TNA-<env>-<build>.<apk|aab> next to Gradle's output,
 # prints where that file is and opens it in Finder.
 set -euo pipefail
@@ -54,6 +54,16 @@ else
 fi
 
 [ -f "$OUT" ] || { echo "build finished but $OUT is missing" >&2; exit 1; }
+
+# With a Play service account key, a store bundle goes straight to Internal testing
+# (scripts/play-upload.mjs). TNA_NO_UPLOAD=1 builds without uploading.
+if [ "${OUT##*.}" = aab ] && [ -z "${TNA_NO_UPLOAD:-}" ] && { [ -n "${PLAY_KEY_PATH:-}" ] || [ -f play-service-account.json ]; }; then
+  PKG="com.travelneveralone.android"
+  [ "$ENV" = beta ] && PKG="$PKG.beta"
+  node scripts/play-upload.mjs --package "$PKG" --aab "$OUT" --track internal \
+    --name "$TNA_BUILD" --notes "${TNA_NOTES:-Сборка $TNA_BUILD}"
+  NOTE="uploaded to Play Console → $PKG → Internal testing; testers get it from Google Play"
+fi
 
 # The file people get carries its build number, so a tester can see which one
 # is installed before opening the app: TNA-beta-261123.2334.apk. Copied, not
