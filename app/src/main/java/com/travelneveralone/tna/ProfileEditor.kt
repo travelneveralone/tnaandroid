@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,8 @@ import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -383,6 +386,8 @@ fun CitizenshipField(value: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     LabeledBox("Гражданство", Modifier.pressable(0.99f) { open = true }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(CountryFlags.flag(name = value), fontSize = 20.sp)
+            Spacer(Modifier.width(10.dp))
             Text(value, color = TnaColor.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Icon(Icons.Filled.UnfoldMore, null, tint = TnaColor.subtle, modifier = Modifier.size(18.dp))
         }
@@ -390,8 +395,8 @@ fun CitizenshipField(value: String, onPick: (String) -> Unit) {
     if (!open) return
     var query by remember { mutableStateOf("") }
     val q = query.trim().lowercase()
-    val priority = Citizenship.priority.filter { q.isEmpty() || it.lowercase().contains(q) }
-    val others = Citizenship.others.filter { q.isEmpty() || it.lowercase().contains(q) }
+    val found = if (q.isEmpty()) emptyList() else Citizenship.all.filter { it.lowercase().contains(q) }
+    val pick: (String) -> Unit = { onPick(it); open = false }
     ModalBottomSheet(
         onDismissRequest = { open = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -406,24 +411,64 @@ fun CitizenshipField(value: String, onPick: (String) -> Unit) {
                 Icon(Icons.Filled.Search, null, tint = TnaColor.subtle, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) { PlainInput(query, "Поиск страны", KeyboardType.Text) { query = it } }
-            }
-        }
-        LazyColumn(Modifier.fillMaxWidth().height(480.dp).padding(top = 8.dp)) {
-            fun section(title: String, rows: List<String>) {
-                if (rows.isEmpty()) return
-                item { Text(title.uppercase(), color = TnaColor.subtle, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 6.dp)) }
-                items(rows) { name ->
-                    Row(
-                        Modifier.fillMaxWidth().pressable(0.99f) { onPick(name); open = false }.padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(name, color = TnaColor.ink, fontSize = 16.sp, fontWeight = if (name == value) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
-                        if (name == value) Icon(Icons.Filled.Check, null, tint = TnaColor.accent, modifier = Modifier.size(18.dp))
-                    }
+                if (query.isNotEmpty()) {
+                    Icon(Icons.Filled.Close, null, tint = TnaColor.subtle, modifier = Modifier.size(18.dp).pressable(0.9f) { query = "" })
                 }
             }
-            section("Популярные", priority)
-            section("Все страны", others)
+        }
+        LazyColumn(Modifier.fillMaxWidth().height(520.dp).padding(horizontal = 20.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
+            if (q.isEmpty()) {
+                item { CitizenshipHeader("Популярные", Icons.Filled.Star) }
+                item { CitizenshipCard(Citizenship.priority, value, pick) }
+                item { Column(Modifier.padding(top = 14.dp)) { CitizenshipHeader("Все страны", Icons.Filled.Public) } }
+                Citizenship.othersByLetter.forEach { (letter, names) ->
+                    item(key = "letter-$letter") {
+                        Text(letter, style = displayStyle(18, TnaColor.accent), modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp))
+                    }
+                    item(key = "card-$letter") { CitizenshipCard(names, value, pick) }
+                }
+            } else if (found.isEmpty()) {
+                item {
+                    Text("Такой страны не нашли", color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 40.dp))
+                }
+            } else {
+                item { Column(Modifier.padding(top = 8.dp)) { CitizenshipCard(found, value, pick) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CitizenshipHeader(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = TnaColor.subtle, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(title.uppercase(), color = TnaColor.subtle, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+    }
+}
+
+/** One rounded card of country rows, dividers inset past the flag (iOS `card(_:)`). */
+@Composable
+private fun CitizenshipCard(names: List<String>, selected: String, onPick: (String) -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(TnaColor.surface).border(1.dp, TnaColor.stroke, shape)) {
+        names.forEachIndexed { index, name ->
+            val isSelected = name == selected
+            Row(
+                Modifier.fillMaxWidth().pressable(0.99f) { onPick(name) }
+                    .background(if (isSelected) TnaColor.accent.copy(alpha = 0.1f) else Color.Transparent)
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(CountryFlags.flag(name = name), fontSize = 24.sp, modifier = Modifier.width(30.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(name, color = TnaColor.ink, fontSize = 16.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
+                if (isSelected) Icon(Icons.Filled.CheckCircle, null, tint = TnaColor.accent, modifier = Modifier.size(20.dp))
+            }
+            if (index < names.size - 1) {
+                Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(1.dp).background(TnaColor.stroke))
+            }
         }
     }
 }

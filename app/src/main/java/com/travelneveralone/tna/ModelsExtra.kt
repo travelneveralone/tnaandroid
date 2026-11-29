@@ -265,6 +265,20 @@ object Citizenship {
     val priority: List<String> get() = priorityCodes.mapNotNull { CountryNamesRU.map[it] }
     val others: List<String> get() = CountryNamesRU.map.values.filter { it !in priority }.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("ru"))) { it })
     val all: List<String> get() = priority + others
+
+    /** `others` split by first letter, in order - «Все страны» reads as letter groups. */
+    val othersByLetter: List<Pair<String, List<String>>> get() = group(others)
+
+    /** Groups an already sorted list by its first letter, keeping the order. */
+    fun group(sorted: List<String>): List<Pair<String, List<String>>> {
+        val out = mutableListOf<Pair<String, MutableList<String>>>()
+        for (name in sorted) {
+            val letter = name.take(1).uppercase()
+            if (out.lastOrNull()?.first == letter) out.last().second += name
+            else out += letter to mutableListOf(name)
+        }
+        return out
+    }
 }
 
 /// «Как тебя видят другие» options (iOS `NameDisplay`).

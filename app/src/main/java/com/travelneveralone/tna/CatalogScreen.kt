@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.KeyboardHide
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -285,6 +286,9 @@ fun FeaturedCard(tour: Tour, campaign: CampaignOffer?, videoFile: java.io.File? 
         if (plate != null) {
             SalePlateView(plate, featured = true)
         } else {
+            // The date is what this carousel is about - a white stamp on top that
+            // reads over any cover.
+            FeaturedDate.make(tour)?.let { DateStamp(it, Modifier.align(Alignment.TopStart).padding(20.dp)) }
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -296,12 +300,37 @@ fun FeaturedCard(tour: Tour, campaign: CampaignOffer?, videoFile: java.io.File? 
                 Text(tour.name.uppercase(), style = displayStyle(40, Color.White), maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(tour.tagline, color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.CalendarMonth, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Filled.Schedule, null, tint = Color.White, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("${tour.days} ${pluralRU(tour.days, "день", "дня", "дней")}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(tour.daysText, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(10.dp))
                     SalePriceLabel(tour, onDark = true)
                 }
+            }
+        }
+    }
+}
+
+/** White date stamp on a «Ближайшие заезды» card (iOS `DateStamp`). */
+@Composable
+private fun DateStamp(date: FeaturedDate, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier.shadow(10.dp, shape).clip(shape).background(Color.White)
+            .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(TnaColor.accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.CalendarMonth, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(date.main.uppercase(java.util.Locale("ru")), style = displayStyle(22, TnaColor.ink), maxLines = 1)
+            if (date.sub.isNotEmpty()) {
+                Text(date.sub, color = TnaColor.subtle, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }

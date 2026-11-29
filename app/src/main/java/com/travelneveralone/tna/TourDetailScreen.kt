@@ -329,7 +329,7 @@ private fun CompactBar(tour: Tour, onBack: () -> Unit) {
 @Composable
 private fun StatsRow(tour: Tour) {
     Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatPill(Icons.Filled.CalendarMonth, "${tour.days}", "дней", Modifier.weight(1f))
+        StatPill(Icons.Filled.CalendarMonth, "${tour.days}", pluralRU(tour.days, "день", "дня", "дней"), Modifier.weight(1f))
         StatPill(Icons.Filled.Timeline, Money.grouped(tour.km), "км", Modifier.weight(1f))
         StatPill(Icons.Filled.Landscape, Money.grouped(tour.maxAltitude), "м высота", Modifier.weight(1f))
         StatPill(Icons.Filled.LocalFireDepartment, "•".repeat(tour.difficulty.coerceIn(0, 5)), "сложность", Modifier.weight(1f))

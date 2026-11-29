@@ -388,3 +388,45 @@ data class SalePlate(
         }
     }
 }
+
+/** «1 день», «4 дня», «6 дней» - the length in words, agreed with the number (iOS `Tour.daysText`). */
+val Tour.daysText: String get() = "$days ${pluralRU(days, "день", "дня", "дней")}"
+
+/**
+ * The date stamp on a «Ближайшие заезды» card and the order of that carousel.
+ * Built from the departure label (always carries the year since TNA-67), so it
+ * works for cached rows and fixtures without exact dates too.
+ * iOS twin: FeaturedDate.swift - keep in step.
+ */
+data class FeaturedDate(
+    /** Days and months of the nearest departure: «30 дек – 4 янв». */
+    val main: String,
+    /** Year(s) and how many more dates the tour has: «2026–2027 · ещё 2 даты». */
+    val sub: String,
+) {
+    companion object {
+        fun make(tour: Tour): FeaturedDate? {
+            val first = tour.departures.firstOrNull() ?: return null
+            // «Сакура · 28 мар – 7 апр 2027» -> the mark is already in the tour name.
+            val dates = first.label.split(" · ").last()
+            val years = mutableListOf<String>()
+            val rest = mutableListOf<String>()
+            for (token in dates.split(" ").filter { it.isNotEmpty() }) {
+                if (token.length == 4 && token.all { it.isDigit() }) {
+                    if (token !in years) years += token
+                } else rest += token
+            }
+            val main = rest.joinToString(" ")
+            if (main.isEmpty()) return null
+            val sub = mutableListOf<String>()
+            if (years.isNotEmpty()) sub += years.joinToString("–")
+            val more = tour.departures.size - 1
+            if (more > 0) sub += "ещё $more ${pluralRU(more, "дата", "даты", "дат")}"
+            return FeaturedDate(main, sub.joinToString(" · "))
+        }
+
+        /** Tours by nearest departure, soonest first; undated ones keep catalogue order after them. */
+        fun byNearest(tours: List<Tour>): List<Tour> =
+            tours.sortedBy { it.departures.firstOrNull()?.startsOn ?: java.time.LocalDate.MAX }
+    }
+}

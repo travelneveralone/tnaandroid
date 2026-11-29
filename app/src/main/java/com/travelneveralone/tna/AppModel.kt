@@ -229,7 +229,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /// Remote clip URL → local file; only cards with a file get a moving cover.
     var videoFiles by mutableStateOf<Map<String, java.io.File>>(emptyMap())
         private set
-    val featuredTours: List<Tour> get() = tours.take(4)
+    /** «Ближайшие заезды»: nearest departure first (iOS `CatalogViewModel.featured`). */
+    val featuredTours: List<Tour> get() = FeaturedDate.byNearest(tours).take(4)
 
     /// Cached clips show right away; new ones wait for a non-cellular network.
     fun prepareVideos() = viewModelScope.launch {
