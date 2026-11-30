@@ -22,6 +22,8 @@ Kotlin + Jetpack Compose клиент Travel Never Alone. Это мобильн�
 ./gradlew :app:testBetaDebugUnitTest
 ```
 
+Без Gradle и Android SDK (агент, голый JVM): `bash scripts/jvm-tests.sh` гоняет тесты чистой логики (список PURE/TESTS в скрипте) с заглушками из `scripts/jvm-harness/`. Полный прогон - всё равно Gradle.
+
 Раздача APK и публикация в Play с нуля: `ДИСТРИБУЦИЯ.md`.
 
 Флейворы, как схемы iOS:
