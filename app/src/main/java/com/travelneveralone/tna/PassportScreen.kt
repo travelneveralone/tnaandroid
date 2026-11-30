@@ -74,6 +74,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun PassportScreen(app: AppModel) {
     LaunchedEffect(app.account.isRegistered, app.account.name) { app.loadPassport() }
+    // «Мои страны» card: same numbers and flags as the countries sheet it opens.
+    LaunchedEffect(app.account.isRegistered) { if (app.account.isRegistered) app.loadCountries() }
     // The passport is personal: hidden entirely until the traveller signs in.
     if (!app.account.isRegistered) {
         PassportLocked { app.requireAccount {} }
@@ -104,6 +106,7 @@ fun PassportScreen(app: AppModel) {
         ) {
             item { PassportHeader(app, data) }
             item { PassportMap(data.places, app.network.isOnline) }
+            item { CountriesPassportCard(app.countries, app.tnaCountryCodes) { app.loadCountries(); app.sheet = Sheet.Countries } }
             item { StatsGrid(data.stats) }
             item { LevelCard(data) }
             item { StampsSection(data.stamps) }

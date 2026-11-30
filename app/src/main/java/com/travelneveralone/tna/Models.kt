@@ -552,10 +552,12 @@ data class ChatThread(
     }
 }
 
+/// Colours from the logo's hands (iOS `CountryStatus.color`): «был» is the brand
+/// orange, «живу» the sunny yellow, «хочу» the mint (translucent + dashed on the map).
 enum class CountryStatus(val title: String, val color: Long) {
-    Lives("Живу", 0x2F9E73),
+    Lives("Живу", 0xF5C752),
     Visited("Был", Palette.accent),
-    Wants("Хочу", 0x6C56C4);
+    Wants("Хочу", 0x7CC5AF);
 
     val isBeen: Boolean get() = this == Lives || this == Visited
 

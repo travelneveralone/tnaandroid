@@ -382,13 +382,69 @@ class DomainRulesTest {
 
     @Test
     fun countryListFilters() {
-        val all = listOf("GEO" to "Грузия", "ITA" to "Италия", "RUS" to "Россия")
+        val all = listOf("GEO" to "Грузия", "ITA" to "Италия", "MEX" to "Мексика", "RUS" to "Россия")
         val display = mapOf("ITA" to CountryStatus.Wants, "RUS" to CountryStatus.Lives)
-        val every = CountryStatus.entries.toSet()
-        assertEquals(all, CountryMapRules.filtered(all, display, every, ""))
-        assertEquals(listOf("ITA" to "Италия"), CountryMapRules.filtered(all, display, setOf(CountryStatus.Wants), ""))
-        // Search ignores the legend filter.
-        assertEquals(listOf("GEO" to "Грузия"), CountryMapRules.filtered(all, display, setOf(CountryStatus.Wants), "груз"))
+        assertEquals(all, CountryMapRules.filtered(all, display, CountryListScope.All, null, ""))
+        assertEquals(listOf("RUS" to "Россия"), CountryMapRules.filtered(all, display, CountryListScope.Mine, null, ""))
+        assertEquals(listOf("ITA" to "Италия"), CountryMapRules.filtered(all, display, CountryListScope.Wants, null, ""))
+        assertEquals(listOf("MEX" to "Мексика"), CountryMapRules.filtered(all, display, CountryListScope.All, Continent.NorthAmerica, ""))
+        // Search ignores the scope and continent chips.
+        assertEquals(listOf("GEO" to "Грузия"), CountryMapRules.filtered(all, display, CountryListScope.Wants, Continent.Europe, " груз "))
+    }
+
+    @Test
+    fun countryStatusToggle() {
+        assertEquals(CountryStatus.Wants, CountryMapRules.toggled(null, CountryStatus.Wants))
+        assertEquals(null, CountryMapRules.toggled(CountryStatus.Wants, CountryStatus.Wants))
+        assertEquals(CountryStatus.Lives, CountryMapRules.toggled(CountryStatus.Visited, CountryStatus.Lives))
+    }
+
+    @Test
+    fun everyListedCountryHasAContinent() {
+        assertEquals(emptyList<String>(), CountryNamesRU.map.keys.filter { Continent.byCode[it] == null })
+        assertEquals(Continent.byCode.size, Continent.totals.values.sum())
+    }
+
+    @Test
+    fun countryStatsContinentsAndShareOfWorld() {
+        val stats = CountryStats.of(mapOf("ESP" to CountryStatus.Visited, "NLD" to CountryStatus.Lives,
+            "MEX" to CountryStatus.Visited, "JPN" to CountryStatus.Wants, "EGY" to CountryStatus.Visited))
+        assertEquals(4, stats.been)
+        assertEquals(1, stats.wants)
+        assertEquals(2, stats.perContinent[Continent.Europe])
+        assertEquals(null, stats.perContinent[Continent.Asia]) // wants is not a visit
+        assertEquals(3, stats.continentsVisited)
+        assertEquals(2, stats.worldPercent)
+        val fortyNine = Continent.byCode.keys.sorted().take(49).associateWith { CountryStatus.Visited }
+        assertEquals(25, CountryStats.of(fortyNine).worldPercent) // 49 / 195, as Polarsteps
+        assertEquals(100, CountryStats.of(Continent.byCode.keys.associateWith { CountryStatus.Visited }).worldPercent)
+    }
+
+    @Test
+    fun naturalEarthCropMapsToUnitSquare() {
+        assertEquals(0f, WorldAtlas.projectX(-180.0, 0.0), 0.0001f)
+        assertEquals(0.5f, WorldAtlas.projectX(0.0, 0.0), 0.0001f)
+        assertEquals(0f, WorldAtlas.projectY(0.0, 84.0), 0.0001f)
+        assertEquals(1f, WorldAtlas.projectY(0.0, -58.0), 0.0001f)
+    }
+
+    @Test
+    fun worldMapCameraZoomsAroundAnchorAndStaysOnMap() {
+        val w = 350f
+        val h = 225f
+        val start = WorldMapCamera(2f, 0.5f, 0.5f)
+        val ux = start.toUnitX(200f, w, h)
+        val uy = start.toUnitY(110f, w, h)
+        val zoomed = start.zoomed(1.5f, 200f, 110f, w, h)
+        assertEquals(200f, zoomed.toViewX(ux, w, h), 0.5f)
+        assertEquals(110f, zoomed.toViewY(uy, w, h), 0.5f)
+        // Can't zoom out past the whole world, can't pan it away.
+        assertEquals(WorldMapCamera(), WorldMapCamera().zoomed(0.2f, 0f, 0f, w, h))
+        val panned = WorldMapCamera(2f, 0.5f, 0.5f).panned(5000f, 0f, w, h)
+        assertEquals(0f, panned.toViewX(0f, w, h), 0.5f)
+        val fit = WorldMapCamera.fitting(0.45f, 0.2f, 0.55f, 0.3f, w, h)
+        assertTrue(fit.zoom > 1f)
+        assertTrue(fit.toViewX(0.45f, w, h) >= 0f && fit.toViewX(0.55f, w, h) <= w)
     }
 
     @Test
