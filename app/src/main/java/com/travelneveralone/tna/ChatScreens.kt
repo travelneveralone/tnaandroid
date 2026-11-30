@@ -14,6 +14,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.runtime.key
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -121,12 +126,11 @@ fun ChatsScreen(app: AppModel) {
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     var archiveShown by remember { mutableStateOf(false) }
-    val visible = app.threads.filter { !it.archived && it.belongsInChatList }
+    // Selected folder (Все / Заезды / Личные / Поддержка).
+    var filter by remember { mutableStateOf(ChatFilter.All) }
     val archived = app.threads.filter { it.archived && it.belongsInChatList }
-    // Support is reachable 24/7: the real thread once loaded, the placeholder before that.
-    val support = visible.firstOrNull { it.isSupport } ?: ChatThread.supportPlaceholder
-    val trips = visible.filter { !it.isSupport && it.kind != ChatThreadKind.Direct }.sortedByDescending { it.lastActivity }
-    val direct = visible.filter { !it.isSupport && it.kind == ChatThreadKind.Direct }.sortedByDescending { it.lastActivity }
+    // Support is reachable 24/7: the placeholder stands in until the real thread loads.
+    val list = ChatListFormat.threadsIn(filter, app.threads)
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = { scope.launch { refreshing = true; app.loadChats().join(); refreshing = false } },
@@ -134,12 +138,12 @@ fun ChatsScreen(app: AppModel) {
     ) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Row(Modifier.statusBarsPadding().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("ЧАТЫ", style = displayStyle(40), modifier = Modifier.weight(1f))
+                Row(Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("ЧАТЫ", style = displayStyle(36), modifier = Modifier.weight(1f))
                     // Archive lives as an icon in the corner, not a fold at the bottom of the list.
                     if (archived.isNotEmpty()) {
                         Box(
@@ -150,14 +154,14 @@ fun ChatsScreen(app: AppModel) {
                     }
                 }
             }
-            item { ThreadButton(app, support) }
-            if (trips.isNotEmpty()) {
-                item { ChatSectionTitle("Заезды") }
-                items(trips, key = { it.id }) { ThreadButton(app, it) }
-            }
-            if (direct.isNotEmpty()) {
-                item { ChatSectionTitle("Личные сообщения") }
-                items(direct, key = { it.id }) { ThreadButton(app, it) }
+            item { ChatFilterBar(filter, app.threads) { filter = it } }
+            item {
+                if (list.isEmpty()) {
+                    EmptyFolder(filter)
+                } else {
+                    // One card, rows divided by hairlines (Telegram-style).
+                    ThreadCard(list, Modifier.padding(horizontal = 16.dp)) { ThreadButton(app, it) }
+                }
             }
         }
     }
@@ -171,21 +175,70 @@ fun ChatsScreen(app: AppModel) {
                 if (archived.isEmpty()) {
                     Text("Архив пуст", color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 40.dp).fillMaxWidth(), textAlign = TextAlign.Center)
                 }
-                archived.forEach { thread -> ThreadButton(app, thread) { archiveShown = false } }
+                if (archived.isNotEmpty()) {
+                    ThreadCard(archived) { thread -> ThreadButton(app, thread) { archiveShown = false } }
+                }
             }
         }
     }
 }
 
+/// Rows in one rounded card, divided by hairlines inset past the avatar.
 @Composable
-private fun ChatSectionTitle(title: String) {
-    Text(
-        title.uppercase(),
-        color = TnaColor.subtle,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Black,
-        modifier = Modifier.padding(top = 10.dp, start = 4.dp),
-    )
+private fun ThreadCard(threads: List<ChatThread>, modifier: Modifier = Modifier, row: @Composable (ChatThread) -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Column(modifier.fillMaxWidth().clip(shape).background(TnaColor.surface).border(1.dp, TnaColor.stroke, shape)) {
+        threads.forEachIndexed { index, thread ->
+            key(thread.id) { row(thread) }
+            if (index < threads.lastIndex) {
+                Box(Modifier.padding(start = 82.dp).fillMaxWidth().height(1.dp).background(TnaColor.stroke))
+            }
+        }
+    }
+}
+
+/// Telegram-style folder tabs; the number is how many chats have something new.
+@Composable
+private fun ChatFilterBar(selected: ChatFilter, threads: List<ChatThread>, onSelect: (ChatFilter) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ChatFilter.entries.forEach { item ->
+            val isSelected = item == selected
+            val unread = ChatListFormat.unreadCount(item, threads)
+            Row(
+                Modifier.height(36.dp).clip(CircleShape)
+                    .background(if (isSelected) TnaColor.ink else TnaColor.surface)
+                    .border(1.dp, if (isSelected) Color.Transparent else TnaColor.stroke, CircleShape)
+                    .pressable(0.95f) { onSelect(item) }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(item.title, color = if (isSelected) Color.White else TnaColor.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                if (unread > 0) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier.heightIn(min = 18.dp).widthIn(min = 18.dp).clip(CircleShape).background(TnaColor.accent).padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("$unread", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
+                }
+            }
+        }
+    }
+}
+
+/// A folder without chats.
+@Composable
+private fun EmptyFolder(filter: ChatFilter) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 40.dp).padding(top = 60.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.AutoMirrored.Filled.Chat, null, tint = TnaColor.subtle.copy(alpha = 0.6f), modifier = Modifier.size(30.dp))
+        Text(filter.emptyText, color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    }
 }
 
 /// Row + long-press menu (mute / archive); support has no menu.
@@ -196,9 +249,8 @@ private fun ThreadButton(app: AppModel, thread: ChatThread, beforeOpen: () -> Un
     Box {
         ThreadRow(
             thread,
+            // Rows sit inside one card: a ripple, not a shrinking card.
             Modifier.combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
                 onLongClick = { if (!thread.isSupport) menu = true },
             ) { beforeOpen(); app.openThread(thread) },
         )
@@ -217,43 +269,77 @@ private fun ThreadButton(app: AppModel, thread: ChatThread, beforeOpen: () -> Un
     }
 }
 
+/// One row of the chats list (Telegram-style): avatar, title + date on the first
+/// line, preview + status icons on the second. Everything that is state (date,
+/// muted, pinned, unread) sits on the right edge. iOS `ThreadRow`.
 @Composable
 fun ThreadRow(thread: ChatThread, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(20.dp)
+    val (name, detail) = ChatListFormat.splitTitle(thread.title, thread.kind)
+    val hasUnread = thread.unread > 0
+    val time = ChatListFormat.time(thread.lastActivity, thread.time)
+    val preview = when {
+        thread.lastMessage.isNotBlank() -> thread.lastMessage
+        thread.isSupport -> "Напиши нам - ответим в рабочее время"
+        else -> "Сообщений пока нет"
+    }
     Row(
-        modifier.fillMaxWidth().clip(shape).background(TnaColor.surface).border(1.dp, TnaColor.stroke, shape).padding(12.dp),
+        modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
-            ThreadAvatar(thread, 52)
+            ThreadAvatar(thread, 54)
             if (thread.isSupport) {
                 // «Online» dot: support is always reachable.
                 Box(
-                    Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape).background(TnaColor.surface).padding(2.5.dp)
+                    Modifier.align(Alignment.BottomEnd).size(14.dp).clip(CircleShape).background(TnaColor.surface).padding(2.5.dp)
                         .clip(CircleShape).background(Color.hex(0x4CD964))
                 )
             }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(thread.title, color = TnaColor.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (thread.isPinned && !thread.isSupport) {
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.Filled.PushPin, null, tint = TnaColor.subtle, modifier = Modifier.size(11.dp))
-                }
-                if (thread.muted) {
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.Filled.NotificationsOff, null, tint = TnaColor.subtle, modifier = Modifier.size(11.dp))
+                Text(name, color = TnaColor.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (time.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        time,
+                        color = if (hasUnread && !thread.muted) TnaColor.accent else TnaColor.subtle,
+                        fontSize = 13.sp,
+                        fontWeight = if (hasUnread) FontWeight.SemiBold else FontWeight.Medium,
+                    )
                 }
             }
-            Text(thread.lastMessage.ifBlank { thread.subtitle }, color = TnaColor.subtle, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (thread.time.isNotBlank()) Text(thread.time, color = TnaColor.subtle, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            // The list shows only "there is something new" - a dot, not a count.
-            if (thread.unread > 0) Box(Modifier.size(11.dp).clip(CircleShape).background(TnaColor.accent))
+            // Trip chats: the departure gets its own line, so tour name and dates both stay readable.
+            if (detail != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CalendarMonth, null, tint = TnaColor.accent, modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(detail, color = TnaColor.ink.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    preview,
+                    color = if (hasUnread) TnaColor.ink.copy(alpha = 0.8f) else TnaColor.subtle,
+                    fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                // Right edge: muted, pinned, unread - in that order.
+                if (thread.muted) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Filled.NotificationsOff, "Без звука", tint = TnaColor.subtle.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
+                }
+                if (thread.isPinned && !hasUnread) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Filled.PushPin, "Закреплён", tint = TnaColor.subtle.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
+                }
+                if (hasUnread) {
+                    // Unread is a yes/no signal → a dot, not a count. Grey for muted chats, like Telegram.
+                    Spacer(Modifier.width(6.dp))
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(if (thread.muted) TnaColor.subtle.copy(alpha = 0.5f) else TnaColor.accent))
+                }
+            }
         }
     }
 }
