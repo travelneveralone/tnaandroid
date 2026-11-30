@@ -471,7 +471,7 @@ private fun PromoCard(app: AppModel) {
                         Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(TnaColor.accentBrush).pressable(0.97f) {
                             val send = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "Присоединяйся к TNA. По коду $code - 6 000 ₽ на первую поездку.")
+                                putExtra(Intent.EXTRA_TEXT, ReferralShare.message(code))
                             }
                             context.startActivity(Intent.createChooser(send, null))
                         },
