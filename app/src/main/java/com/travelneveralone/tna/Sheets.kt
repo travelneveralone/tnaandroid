@@ -722,6 +722,8 @@ private class IndividualRequest {
     var peopleCount by mutableIntStateOf(1)
     var friendCode by mutableStateOf("")
     var alreadyReferred by mutableStateOf(false)
+    /** Staff accounts get no «Код друга» field - the server binds codes to clients only. */
+    var canRefer by mutableStateOf(true)
     /** This submission bound a friend's code - the success screen says so (TNA-186). */
     var referralAccepted by mutableStateOf(false)
     var submitting by mutableStateOf(false)
@@ -752,6 +754,7 @@ fun IndividualSheet(app: AppModel) {
     LaunchedEffect(Unit) {
         if (app.account.phone.isNotBlank()) form.phone = app.account.phone
         form.name = app.account.name
+        form.canRefer = app.role.canRefer
         if (app.account.isRegistered) {
             runCatching { app.repo.fetchProfile() }.getOrNull()?.let { d ->
                 val full = listOf(d.lastName, d.firstName, d.patronymic).filter { it.isNotBlank() }.joinToString(" ")
@@ -789,7 +792,7 @@ fun IndividualSheet(app: AppModel) {
             PeopleStepper(form.peopleCount, 1..30, null) { form.peopleCount = it }
             BookingField("Имя", form.name) { form.name = it }
             BookingField("Телефон", form.phone, keyboard = KeyboardType.Phone) { form.phone = it }
-            if (!form.alreadyReferred) {
+            if (form.canRefer && !form.alreadyReferred) {
                 BookingField("Код друга", form.friendCode, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters) { form.friendCode = it }
                 Text("6 000 ₽ скидкой на первую поездку. Код можно назвать и менеджеру.", color = TnaColor.subtle, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
@@ -802,7 +805,7 @@ fun IndividualSheet(app: AppModel) {
             scope.launch {
                 val result = runCatching {
                     val code = form.friendCode.trim()
-                    if (code.isNotEmpty() && !form.alreadyReferred) {
+                    if (code.isNotEmpty() && form.canRefer && !form.alreadyReferred) {
                         val applied = app.repo.applyReferral(code)
                         if (applied != ReferralResult.Ok && applied != ReferralResult.Already) throw TnaException(applied.userMessage)
                         form.alreadyReferred = true

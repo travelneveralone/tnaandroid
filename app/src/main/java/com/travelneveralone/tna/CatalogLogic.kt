@@ -169,6 +169,8 @@ class BookingForm(
     var endDate by mutableStateOf<java.time.LocalDate?>(null)
     var friendCode by mutableStateOf("")
     var alreadyReferred by mutableStateOf(false)
+    /** Staff accounts get no «Код друга» field - the server binds codes to clients only. */
+    var canRefer by mutableStateOf(true)
     /** This submission bound a friend's code - the success screen says so (TNA-186). */
     var referralAccepted by mutableStateOf(false)
     var companions by mutableStateOf<List<TravelCompanion>>(emptyList())
@@ -192,7 +194,7 @@ class BookingForm(
             !isSubmitting
 
     val maxPeople: Int get() = departure?.let { maxOf(1, it.spotsLeft) } ?: 10
-    val showsReferralField: Boolean get() = !isWaitlist && !alreadyReferred
+    val showsReferralField: Boolean get() = canRefer && !isWaitlist && !alreadyReferred
     val canAttachCompanions: Boolean get() = !isWaitlist
     val canUseCertificate: Boolean get() = !isWaitlist
 

@@ -207,6 +207,7 @@ class ModelRulesTest {
         assertEquals(ReferralResult.NotFound, ReferralResult.fromRaw("notfound"))
         assertEquals(ReferralResult.OwnCode, ReferralResult.fromRaw("self"))
         assertEquals(ReferralResult.Unauthorized, ReferralResult.fromRaw("unauthorized"))
+        assertEquals(ReferralResult.Staff, ReferralResult.fromRaw("staff"))
         assertEquals(ReferralResult.Existing, ReferralResult.fromRaw("existing"))
         assertEquals(ReferralResult.Error, ReferralResult.fromRaw("garbage"))
         assertEquals(ReferralResult.Error, ReferralResult.fromRaw(null))

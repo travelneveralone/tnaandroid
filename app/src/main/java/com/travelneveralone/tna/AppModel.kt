@@ -1001,6 +1001,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             name = account.name,
             phone = if (account.phone.isBlank()) "+7 " else account.phone,
         )
+        next.canRefer = role.canRefer
         form = next
         sheet = Sheet.Booking(tour, departure)
         // Prefill the full ФИО from the profile; hide the friend-code field once bound.
@@ -1053,7 +1054,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 // A friend's code the server rejects stops the booking, so the discount
                 // is never dropped silently. ok / already both mean the account is bound.
                 val code = current.friendCode.trim()
-                if (code.isNotEmpty() && !current.alreadyReferred && !current.isWaitlist) {
+                if (code.isNotEmpty() && current.showsReferralField) {
                     val applied = repo.applyReferral(code)
                     if (applied != ReferralResult.Ok && applied != ReferralResult.Already) {
                         throw TnaException(applied.userMessage)

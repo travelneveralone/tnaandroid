@@ -649,7 +649,9 @@ enum class ReferralResult(val userMessage: String) {
     Already("Код уже был применён раньше"),
     NotFound("Такого кода нет"),
     OwnCode("Свой собственный код вводить нельзя"),
-    Unauthorized("Код принимается только после входа в аккаунт"),
+    Unauthorized("Войди в аккаунт заново, чтобы применить код"),
+    /** Signed in, but not a traveller account: codes are for clients only (0204). */
+    Staff("Код друга - только для аккаунтов путешественников"),
     Existing("Код друга - для первой поездки с TNA, а ты уже ездил с нами. Убери код, и заявка уйдёт"),
     Error("Не получилось - можно повторить");
 
@@ -660,6 +662,7 @@ enum class ReferralResult(val userMessage: String) {
             "notfound" -> NotFound
             "self" -> OwnCode
             "unauthorized" -> Unauthorized
+            "staff" -> Staff
             "existing" -> Existing
             else -> Error
         }
