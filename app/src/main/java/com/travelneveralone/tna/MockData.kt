@@ -218,6 +218,7 @@ object Mock {
                 id = UUID.randomUUID(), tourId = tour.backendId ?: tour.id, tourName = tour.name,
                 season = seasonName(starts), region = tour.region, colors = tour.colors, label = label,
                 startsOn = starts, endsOn = LocalDate.parse(end), spotsLeft = 12, status = "open",
+                imageUrl = tour.imageUrl, imageFocus = tour.imageFocus,
             )
         }
         listOf(

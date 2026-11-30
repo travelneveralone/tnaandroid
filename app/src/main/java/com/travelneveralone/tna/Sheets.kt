@@ -45,6 +45,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.filled.Hiking
+import androidx.compose.material.icons.filled.LocalFlorist
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -1327,12 +1333,18 @@ fun ScheduleSheet(app: AppModel) {
     var season by remember { mutableStateOf<String?>(null) }
     val seasons = listOf("Лето", "Осень", "Зима", "Весна").filter { s -> app.schedule.any { it.season == s } }
     val rows = app.schedule.filter { season == null || it.season == season }
-    SheetColumn(spacing = 20) {
-        Text("КАЛЕНДАРЬ", style = displayStyle(28))
+    SheetColumn(spacing = 24) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("КАЛЕНДАРЬ", style = displayStyle(34))
+            if (app.schedule.isNotEmpty()) {
+                val n = app.schedule.size
+                Text("$n ${pluralRU(n, "заезд", "заезда", "заездов")} впереди", color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
         if (seasons.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SeasonChip("Все", season == null) { season = null }
-                seasons.forEach { s -> SeasonChip(s, season == s) { season = s } }
+                SeasonChip("Все", null, season == null) { season = null }
+                seasons.forEach { s -> SeasonChip(s, seasonIcon(s), season == s) { season = s } }
             }
         }
         if (app.schedule.isEmpty()) {
@@ -1343,47 +1355,99 @@ fun ScheduleSheet(app: AppModel) {
             }
         }
         rows.groupBy { it.month }.toSortedMap().forEach { (month, items) ->
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(monthTitle(month).uppercase(), color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ScheduleMonthHeader(month, items.size)
                 items.sortedBy { it.startsOn }.forEach { item ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(TnaColor.surface)
-                            .pressable(0.98f) { app.openTourById(item.tourId) }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val colors = item.colors.map { Color.hex(it) }.let { if (it.size >= 2) it else listOf(TnaColor.accent, TnaColor.accent) }
-                        Box(Modifier.width(5.dp).height(44.dp).clip(RoundedCornerShape(3.dp)).background(Brush.verticalGradient(colors)))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(item.tourName, color = TnaColor.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(item.label, color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Text(
-                            when {
-                                item.isSoldOut -> "нет мест"
-                                item.spotsLeft <= 3 -> "🔥 осталось ${item.spotsLeft}"
-                                else -> "мест: ${item.spotsLeft}"
-                            },
-                            color = if (item.isSoldOut) TnaColor.subtle else TnaColor.accent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+                    DepartureRow(item) { app.openTourById(item.tourId) }
                 }
             }
         }
     }
 }
 
+private fun seasonIcon(season: String): ImageVector = when (season) {
+    "Лето" -> Icons.Filled.WbSunny
+    "Осень" -> Icons.Filled.Eco
+    "Зима" -> Icons.Filled.AcUnit
+    else -> Icons.Filled.LocalFlorist
+}
+
 @Composable
-private fun SeasonChip(title: String, active: Boolean, onClick: () -> Unit) {
-    Text(
-        title,
-        color = if (active) Color.White else TnaColor.ink,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(CircleShape).background(if (active) TnaColor.accent else TnaColor.surface).pressable(0.95f, onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
-    )
+private fun ScheduleMonthHeader(month: java.time.LocalDate, count: Int) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val name = java.time.format.DateTimeFormatter.ofPattern("LLLL", java.util.Locale("ru")).format(month)
+        Text(name.uppercase(java.util.Locale("ru")), style = displayStyle(26), modifier = Modifier.alignByBaseline())
+        Text(month.year.toString(), color = TnaColor.accent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.alignByBaseline())
+        Spacer(Modifier.weight(1f))
+        Text("$count ${pluralRU(count, "заезд", "заезда", "заездов")}", color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline())
+    }
+}
+
+/// One departure as a ticket: the tour cover with the start day on it, then
+/// the name, the mark, the dates with length and a seats badge.
+@Composable
+private fun DepartureRow(item: DepartureItem, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(TnaColor.surface).pressable(0.98f, onClick = onClick).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Cover tile with the start day: big number and weekday, like a tear-off calendar.
+        Box(Modifier.width(84.dp).height(100.dp).clip(RoundedCornerShape(16.dp))) {
+            TourCover(item.imageUrl, item.colors, Modifier.matchParentSize(), scrim = false, focus = item.imageFocus)
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f)))))
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 8.dp)) {
+                Text(item.startsOn.dayOfMonth.toString(), style = displayStyle(36, Color.White), lineHeight = 34.sp)
+                Text(DepartureDates.weekday(item.startsOn).uppercase(), color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item.tag?.let {
+                Text(it.uppercase(), color = TnaColor.accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
+            Text(item.tourName, color = TnaColor.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 21.sp)
+            Text(
+                "${DepartureDates.short(item.startsOn, item.endsOn)} · ${item.days} ${pluralRU(item.days, "день", "дня", "дней")}",
+                color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            )
+            Box(Modifier.padding(top = 2.dp)) { SpotsBadge(item) }
+        }
+        Icon(Icons.Filled.ChevronRight, null, tint = TnaColor.subtle.copy(alpha = 0.5f), modifier = Modifier.padding(end = 2.dp).size(20.dp))
+    }
+}
+
+/// Seats as a coloured pill: plenty, almost gone, sold out, or already running.
+@Composable
+private fun SpotsBadge(item: DepartureItem) {
+    data class Look(val text: String, val icon: ImageVector?, val fg: Color, val bg: Color)
+    val look = when {
+        item.isRunning -> Look("уже в пути", Icons.Filled.Hiking, Color.White, TnaColor.ink)
+        item.isSoldOut -> Look("мест нет", null, TnaColor.subtle, TnaColor.elevated)
+        item.spotsLeft <= 3 -> Look("осталось ${item.spotsLeft}", Icons.Filled.Whatshot, Color.White, TnaColor.accent)
+        else -> Look("${item.spotsLeft} ${pluralRU(item.spotsLeft, "место", "места", "мест")}", Icons.Filled.Groups, TnaColor.success, TnaColor.success.copy(alpha = 0.12f))
+    }
+    Row(
+        Modifier.clip(CircleShape).background(look.bg).padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        look.icon?.let { Icon(it, null, tint = look.fg, modifier = Modifier.size(12.dp)) }
+        Text(look.text, color = look.fg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SeasonChip(title: String, icon: ImageVector?, active: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(CircleShape).background(if (active) TnaColor.ink else TnaColor.surface).pressable(0.95f, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        icon?.let { Icon(it, null, tint = if (active) Color.White else TnaColor.accent, modifier = Modifier.size(15.dp)) }
+        Text(title, color = if (active) Color.White else TnaColor.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
 }
 
 // MARK: - Trip and programme

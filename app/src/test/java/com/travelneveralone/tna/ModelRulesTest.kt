@@ -20,6 +20,36 @@ class ModelRulesTest {
 
     // MARK: - DepartureDates (iOS DepartureDatesTests, SQL departure_label 0168)
 
+    @Test fun shortRangeDropsTheYear() {
+        assertEquals("15–20 дек", DepartureDates.short(day("2026-12-15"), day("2026-12-20")))
+        assertEquals("28 фев – 3 мар", DepartureDates.short(day("2027-02-28"), day("2027-03-03")))
+        assertEquals("30 дек – 2 янв", DepartureDates.short(day("2026-12-30"), day("2027-01-02")))
+        assertEquals("1 мая", DepartureDates.short(day("2027-05-01"), null))
+        assertEquals("1 мая", DepartureDates.short(day("2027-05-01"), day("2027-05-01")))
+    }
+
+    @Test fun weekdayAndMark() {
+        assertEquals("вт", DepartureDates.weekday(day("2026-12-15")))
+        assertEquals("вс", DepartureDates.weekday(day("2026-12-20")))
+        assertEquals("Сакура", DepartureDates.mark("сакура"))
+        assertEquals("НГ", DepartureDates.mark("НГ"))
+        assertNull(DepartureDates.mark("  "))
+        assertNull(DepartureDates.mark(null))
+    }
+
+    @Test fun departureLengthAndRunning() {
+        fun dep(start: String, end: String, status: String = "open") = DepartureItem(
+            id = UUID.randomUUID(), tourId = UUID.randomUUID(), tourName = "T", season = "Зима",
+            region = TourRegion.Russia, colors = emptyList(), label = "", startsOn = day(start),
+            endsOn = day(end), spotsLeft = 5, status = status,
+        )
+        assertEquals(11, dep("2027-03-28", "2027-04-07").days)
+        assertEquals(1, dep("2026-08-12", "2026-08-12").days)
+        assertTrue(dep("2026-08-12", "2026-08-20", "in_progress").isRunning)
+        assertFalse(dep("2026-08-12", "2026-08-20").isRunning)
+    }
+
+
     @Test fun departureLabelSameMonth() {
         assertEquals("21–23 фев 2027", DepartureDates.label(day("2027-02-21"), day("2027-02-23")))
     }

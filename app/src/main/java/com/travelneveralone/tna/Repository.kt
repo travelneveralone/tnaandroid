@@ -249,7 +249,7 @@ class TnaRepository(
     suspend fun fetchDepartures(): List<DepartureItem> {
         val today = Dates.todayUtc().toString()
         val raw = api.get("departures", listOf(
-            "select" to "id,label,starts_on,ends_on,spots_left,status,tag,tours(id,name,region,color_start,color_end)",
+            "select" to "id,label,starts_on,ends_on,spots_left,status,tag,tours(id,name,region,color_start,color_end,image_url,image_focus_x,image_focus_y)",
             "ends_on" to "gte.$today",
             "status" to "in.(open,full,in_progress)",
             "order" to "starts_on.asc",
@@ -271,6 +271,9 @@ class TnaRepository(
                 endsOn = end,
                 spotsLeft = row.int("spots_left") ?: 0,
                 status = row.str("status").orEmpty(),
+                tag = DepartureDates.mark(row.str("tag")),
+                imageUrl = tour.str("image_url")?.takeIf { it.isNotBlank() },
+                imageFocus = ImageFocus.of(tour.dbl("image_focus_x"), tour.dbl("image_focus_y")),
             )
         }
     }

@@ -168,9 +168,19 @@ data class DepartureItem(
     val endsOn: LocalDate,
     val spotsLeft: Int,
     val status: String,
+    /** Departure mark as a chip («Сакура», «НГ»); null when there is none. */
+    val tag: String? = null,
+    /** Tour cover, so the row carries the same picture as the catalogue. */
+    val imageUrl: String? = null,
+    /** Focus point of that cover (TNA-57). */
+    val imageFocus: ImageFocus = ImageFocus.Center,
 ) {
     val isSoldOut: Boolean get() = spotsLeft <= 0 || status == "full"
     val month: LocalDate get() = startsOn.withDayOfMonth(1)
+    /** Length in days, both ends included (12–22 авг → 11). */
+    val days: Int get() = maxOf(1, java.time.temporal.ChronoUnit.DAYS.between(startsOn, endsOn).toInt() + 1)
+    /** Already on the road: the calendar labels it instead of counting seats. */
+    val isRunning: Boolean get() = status == "in_progress"
 }
 
 data class NotificationPrefs(
@@ -819,11 +829,32 @@ object DepartureDates {
 
     /** The mark goes in front with a capital first letter: «Сакура · 28 мар – 7 апр 2027». */
     fun tagged(label: String, tag: String?): String {
-        val mark = tag?.trim().orEmpty()
-        if (mark.isEmpty()) return label
-        val head = mark.substring(0, 1).uppercase() + mark.substring(1)
+        val head = mark(tag) ?: return label
         return if (label.isEmpty()) head else "$head · $label"
     }
+
+    /** The mark on its own (the calendar shows it as a chip): «сакура» → «Сакура», «НГ» stays. */
+    fun mark(tag: String?): String? {
+        val mark = tag?.trim().orEmpty()
+        if (mark.isEmpty()) return null
+        return mark.substring(0, 1).uppercase() + mark.substring(1)
+    }
+
+    /** Range without the year, for rows under a month header: «15–20 дек», «28 фев – 3 мар», «30 дек – 2 янв». */
+    fun short(start: LocalDate, end: LocalDate?): String {
+        val b = end ?: start
+        val nameA = months[start.monthValue - 1]
+        val nameB = months[b.monthValue - 1]
+        return when {
+            start == b -> "${start.dayOfMonth} $nameA"
+            start.monthValue == b.monthValue && start.dayOfMonth <= b.dayOfMonth -> "${start.dayOfMonth}–${b.dayOfMonth} $nameB"
+            else -> "${start.dayOfMonth} $nameA – ${b.dayOfMonth} $nameB"
+        }
+    }
+
+    /** Short weekday: «пн» … «вс». */
+    fun weekday(date: LocalDate): String =
+        listOf("пн", "вт", "ср", "чт", "пт", "сб", "вс")[date.dayOfWeek.value - 1]
 }
 
 object Money {
