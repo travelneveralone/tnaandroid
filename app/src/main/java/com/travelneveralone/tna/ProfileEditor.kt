@@ -126,24 +126,7 @@ fun EditProfileSheet(app: AppModel) {
     val variants = NameDisplay.variants(last, first, patronymic)
     val emailValid = EmailFormat.isValid(email)
     val canSave = (display.trim().length >= 2 || first.trim().length >= 2) && emailValid
-    SheetColumn(spacing = 16) {
-        Text("ПРОФИЛЬ", style = displayStyle(28))
-        AvatarRow(app, display)
-        BookingField("Фамилия", last, capitalization = KeyboardCapitalization.Words) { last = it }
-        BookingField("Имя", first, capitalization = KeyboardCapitalization.Words) { first = it }
-        BookingField("Отчество", patronymic, capitalization = KeyboardCapitalization.Words) { patronymic = it }
-        if (!isPartner) DisplayNamePicker(display, variants) { display = it }
-        PhoneRow(app)
-        FieldSection(if (needsTicketData) "Для быстрого оформления билета" else "О себе")
-        OptionalDateField("Дата рождения", birthday) {
-            birthday = it
-            doc = doc.withSuggestedKind(it)
-        }
-        BookingField("Город проживания", city, capitalization = KeyboardCapitalization.Words) { city = it }
-        if (needsTicketData) {
-            EmailField(email, emailValid) { email = it }
-            DocumentFields(doc) { doc = it }
-        }
+    SheetColumn(spacing = 16, footer = {
         SubmitButton("Сохранить", busy = saving, enabled = canSave) {
             saving = true
             scope.launch {
@@ -163,6 +146,24 @@ fun EditProfileSheet(app: AppModel) {
                 // Stay open on failure: the person must see the name did not go through.
                 if (error == null) app.sheet = null else saveError = error
             }
+        }
+    }) {
+        Text("ПРОФИЛЬ", style = displayStyle(28))
+        AvatarRow(app, display)
+        BookingField("Фамилия", last, capitalization = KeyboardCapitalization.Words) { last = it }
+        BookingField("Имя", first, capitalization = KeyboardCapitalization.Words) { first = it }
+        BookingField("Отчество", patronymic, capitalization = KeyboardCapitalization.Words) { patronymic = it }
+        if (!isPartner) DisplayNamePicker(display, variants) { display = it }
+        PhoneRow(app)
+        FieldSection(if (needsTicketData) "Для быстрого оформления билета" else "О себе")
+        OptionalDateField("Дата рождения", birthday) {
+            birthday = it
+            doc = doc.withSuggestedKind(it)
+        }
+        BookingField("Город проживания", city, capitalization = KeyboardCapitalization.Words) { city = it }
+        if (needsTicketData) {
+            EmailField(email, emailValid) { email = it }
+            DocumentFields(doc) { doc = it }
         }
     }
     saveError?.let { message ->

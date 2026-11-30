@@ -117,6 +117,24 @@ fun SheetColumn(spacing: Int = 18, content: @Composable ColumnScope.() -> Unit) 
     )
 }
 
+/// [SheetColumn] with a [footer] pinned below the scrolling content: always
+/// visible, never scrolls away (iOS: `.safeAreaInset(edge: .bottom)`).
+@Composable
+fun SheetColumn(spacing: Int = 18, footer: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.dp),
+            content = content,
+        )
+        Box(Modifier.fillMaxWidth().height(1.dp).background(TnaColor.ink.copy(alpha = 0.08f)))
+        Box(Modifier.fillMaxWidth().background(TnaColor.bg).padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 24.dp)) {
+            footer()
+        }
+    }
+}
+
 @Composable
 private fun TwoLineTitle(top: String, bottom: String, topSize: Int = 34, bottomSize: Int = 24) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
