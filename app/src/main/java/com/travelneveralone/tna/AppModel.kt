@@ -838,8 +838,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
         runCatching { repo.fetchBookings() }
             .onSuccess { fresh ->
-                bookings = fresh
+                // Best-effort: no bonus rows just leaves the bookings as loaded.
+                val rows = repo.bookingBonuses()
+                bookings = BookingSummary.withBonuses(fresh, rows)
                 bookingsState = if (fresh.isEmpty()) "Здесь появятся твои брони и оплаты" else "loaded"
+                // TNA-202: the detail says what is left on the bonus account.
+                if (rows.any { it.spent > 0 }) bonus = runCatching { repo.bonusSummary() }.getOrNull() ?: bonus
             }
             .onFailure {
                 bookingsState = when {

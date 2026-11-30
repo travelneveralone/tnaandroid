@@ -283,9 +283,43 @@ data class BookingSummary(
     val note: String? = null,
     val codeDiscount: Int = 0,
     val bonusSpent: Int = 0,
+    /// Contract price, known only for bookings with bonuses (`my_booking_bonuses`, 0206).
+    val priceTotal: Int? = null,
 ) {
-    val moneyNote: String? get() = BonusCopy.bookingNote(codeDiscount, bonusSpent)
+    val moneyNote: String? get() = BonusCopy.bookingNote(codeDiscount, bonusSpent, priceTotal)
+
+    /// «Стоимость / Бонусами / К оплате деньгами» for the detail (TNA-202).
+    /// Empty unless bonuses were written off and the price is known.
+    val moneyRows: List<BookingMoneyRow>
+        get() {
+            val price = priceTotal ?: return emptyList()
+            if (bonusSpent <= 0) return emptyList()
+            val toPay = BonusCopy.amountToPay(price, bonusSpent) ?: return emptyList()
+            return listOf(
+                BookingMoneyRow("Стоимость по договору", Money.rubles(price)),
+                BookingMoneyRow("Списано бонусами", "−" + Money.rubles(bonusSpent)),
+                BookingMoneyRow("К оплате деньгами", Money.rubles(toPay), total = true),
+            )
+        }
+
+    /// Same bookings with discounts / write-offs / prices from `my_booking_bonuses` attached.
+    companion object {
+        fun withBonuses(bookings: List<BookingSummary>, rows: List<BookingBonus>): List<BookingSummary> {
+            if (rows.isEmpty()) return bookings
+            val byId = rows.associateBy { it.bookingId }
+            return bookings.map { b ->
+                val row = byId[b.id] ?: return@map b
+                b.copy(codeDiscount = row.discount, bonusSpent = row.spent, priceTotal = row.priceTotal)
+            }
+        }
+    }
 }
+
+/// One line of the money breakdown in the booking detail.
+data class BookingMoneyRow(val label: String, val value: String, val total: Boolean = false)
+
+/// A discount or a redemption already stored on one of the caller's bookings.
+data class BookingBonus(val bookingId: UUID, val discount: Int, val spent: Int, val priceTotal: Int? = null)
 
 data class ReturningCustomer(val name: String, val tripsCount: Int) {
     companion object {
@@ -959,7 +993,23 @@ object BonusCopy {
         return parts.joinToString(" · ")
     }
 
-    fun bookingNote(discount: Int, spent: Int): String? = when {
+    /// Money still to pay after bonuses. The contract price already has the code
+    /// discount in it, so only the redemption comes off. Null without a price.
+    fun amountToPay(price: Int?, spent: Int): Int? =
+        price?.takeIf { it > 0 }?.let { maxOf(0, it - spent) }
+
+    /// With a known price a redemption also says what is left to pay (TNA-202).
+    fun bookingNote(discount: Int, spent: Int, price: Int? = null): String? {
+        val toPay = if (spent > 0) amountToPay(price, spent) else null
+        if (toPay != null) {
+            val rest = "к оплате ${Money.rubles(toPay)}"
+            return if (discount > 0) "Скидка по коду ${Money.rubles(discount)}, бонусами закрыто ${Money.rubles(spent)} · $rest"
+            else "Бонусами закрыто ${Money.rubles(spent)} · $rest"
+        }
+        return bookingNoteWithoutPrice(discount, spent)
+    }
+
+    private fun bookingNoteWithoutPrice(discount: Int, spent: Int): String? = when {
         discount > 0 && spent > 0 ->
             "Скидка по коду ${Money.rubles(discount)}, бонусами закрыто ${Money.rubles(spent)}"
         discount > 0 -> "Скидка по коду ${Money.rubles(discount)}"

@@ -419,7 +419,7 @@ fun NewsSheet(app: AppModel) {
 fun BookingsSheet(app: AppModel) {
     var selected by remember { mutableStateOf<BookingSummary?>(null) }
     selected?.let { booking ->
-        BookingDetail(booking) { selected = null }
+        BookingDetail(booking, app.bonus?.available) { selected = null }
         return
     }
     var reviewing by remember { mutableStateOf<TourDetailModel?>(null) }
@@ -493,7 +493,7 @@ private fun StatusPill(status: BookingStatus) {
 }
 
 @Composable
-private fun BookingDetail(booking: BookingSummary, onBack: () -> Unit) {
+private fun BookingDetail(booking: BookingSummary, bonusBalance: Int?, onBack: () -> Unit) {
     SheetColumn(spacing = 22) {
         Text("← Мои брони", color = TnaColor.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.pressable(onClick = onBack))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -509,6 +509,28 @@ private fun BookingDetail(booking: BookingSummary, onBack: () -> Unit) {
                     }
                 }
                 Text("Заявка от ${booking.date}", color = TnaColor.subtle.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        // TNA-202: after bonuses were written off - price, write-off, money to pay, balance left.
+        val moneyRows = booking.moneyRows
+        if (moneyRows.isNotEmpty()) {
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                Modifier.fillMaxWidth().clip(shape).background(TnaColor.surface).border(1.dp, TnaColor.stroke, shape).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                moneyRows.forEachIndexed { index, row ->
+                    if (row.total && index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(TnaColor.stroke))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(row.label, color = if (row.total) TnaColor.ink else TnaColor.subtle, fontSize = 14.sp,
+                            fontWeight = if (row.total) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Text(row.value, color = if (row.total) TnaColor.ink else TnaColor.accent,
+                            fontSize = if (row.total) 17.sp else 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                bonusBalance?.let {
+                    Text("На бонусном счёте осталось ${Money.rubles(it)}", color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
         if (booking.status == BookingStatus.Cancelled) {

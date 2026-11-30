@@ -382,6 +382,20 @@ class TnaRepository(
         )
     }.getOrNull()
 
+    /// Code discounts and bonus write-offs on the caller's bookings (`my_booking_bonuses`,
+    /// price_total since TNACloud 0206). Empty before 0089 and on any error.
+    suspend fun bookingBonuses(): List<BookingBonus> = runCatching {
+        json.parseToJsonElement(api.rpc("my_booking_bonuses", ttlSec = 60)).arrayOrEmpty().mapNotNull { el ->
+            val row = el.jsonObjectOrNull() ?: return@mapNotNull null
+            BookingBonus(
+                bookingId = row.str("booking_id")?.let(UUID::fromString) ?: return@mapNotNull null,
+                discount = row.int("discount") ?: 0,
+                spent = row.int("spent") ?: 0,
+                priceTotal = row.int("price_total"),
+            )
+        }
+    }.getOrDefault(emptyList())
+
     /// Bonus ledger rows (`my_bonus_lines`); wording stays on the client (BonusCopy).
     suspend fun bonusLines(): List<BonusLine> = runCatching {
         json.parseToJsonElement(api.rpc("my_bonus_lines", ttlSec = 60)).arrayOrEmpty().mapNotNull { el ->

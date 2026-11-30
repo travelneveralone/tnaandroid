@@ -257,6 +257,23 @@ class ModelRulesTest {
         assertEquals("Скидка по коду 6 000 ₽", summary.moneyNote)
     }
 
+    // TNA-202: written-off bonuses show price, write-off, money to pay.
+    @Test fun spentBonusesShowWhatIsLeftToPay() {
+        assertEquals("Бонусами закрыто 12 000 ₽ · к оплате 28 000 ₽", BonusCopy.bookingNote(0, 12_000, 40_000))
+        assertEquals(28_000, BonusCopy.amountToPay(40_000, 12_000))
+        assertNull(BonusCopy.amountToPay(null, 12_000))
+        assertEquals(0, BonusCopy.amountToPay(5_000, 12_000))
+        val id = UUID.randomUUID()
+        val other = BookingSummary(UUID.randomUUID(), "Байкал", "", BookingStatus.Requested, "")
+        val merged = BookingSummary.withBonuses(
+            listOf(BookingSummary(id, "Алтай", "", BookingStatus.Requested, ""), other),
+            listOf(BookingBonus(id, discount = 0, spent = 12_000, priceTotal = 40_000)),
+        )
+        assertEquals(listOf("40 000 ₽", "−12 000 ₽", "28 000 ₽"), merged[0].moneyRows.map { it.value })
+        assertTrue(merged[0].moneyRows.last().total)
+        assertTrue(merged[1].moneyRows.isEmpty())
+    }
+
     // MARK: - Display rules (iOS DisplayLogicTests)
 
     @Test fun bookingPipelineIsTheHappyPathWithoutCancelled() {
