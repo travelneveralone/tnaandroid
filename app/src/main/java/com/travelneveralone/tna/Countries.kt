@@ -71,14 +71,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -157,6 +161,11 @@ object CountryMapRules {
 
 private val ocean = Color.hex(0x24304F)
 private val land = Color.hex(0x46537A)
+/// Warm light along the inside of a border - marks TNA countries and the
+/// selected one instead of a hard white outline (iOS: WorldMapPalette.glow).
+private val glowTint = Color.hex(0xFFEEDD)
+/// Veil over the rest of the map while a country is selected.
+private val veil = Color.hex(0x151C30).copy(alpha = 0.5f)
 private val StatusOrder = listOf(CountryStatus.Visited, CountryStatus.Lives, CountryStatus.Wants)
 private val CountryStatus.icon: ImageVector
     get() = when (this) {
@@ -201,22 +210,42 @@ private fun WorldMapCanvas(
         val wantsColor = Color.hex(CountryStatus.Wants.color)
         val dashed = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())))
 
-        countries.forEach { c ->
-            if (c.unitRings.isEmpty() || !visible(c)) return@forEach
-            val path = pathOf(c)
+        // A soft band of light just inside the border: stacked translucent
+        // strokes, clipped to the country (no blur - works on every API level).
+        fun innerGlow(path: Path) = clipPath(path) {
+            listOf(9f, 6f, 3.5f).forEach { drawPath(path, glowTint.copy(alpha = 0.1f), style = Stroke(it.dp.toPx())) }
+        }
+        fun drawCountry(c: GeoCountry, path: Path) {
             when (val s = statuses[c.code]) {
                 CountryStatus.Wants -> { drawPath(path, land); drawPath(path, wantsColor.copy(alpha = 0.5f)) }
                 null -> drawPath(path, land)
                 else -> drawPath(path, Color.hex(s.color))
             }
+            // Glow goes under the border so the border stays crisp.
+            if (c.code in tna) innerGlow(path)
             drawPath(path, ocean, style = border)
             if (statuses[c.code] == CountryStatus.Wants) drawPath(path, wantsColor, style = dashed)
-            if (c.code in tna) drawPath(path, Color.White.copy(alpha = 0.9f), style = Stroke(1.2.dp.toPx()))
         }
+
+        countries.forEach { c ->
+            if (c.unitRings.isEmpty() || !visible(c)) return@forEach
+            drawCountry(c, pathOf(c))
+        }
+        // Selection: a spotlight - the rest of the map is veiled, the country
+        // stays bright, lifted by a soft shadow and lit from inside.
         countries.firstOrNull { it.code == selected && it.unitRings.isNotEmpty() }?.let { c ->
             val path = pathOf(c)
-            drawPath(path, Color.White.copy(alpha = 0.22f))
-            drawPath(path, Color.White, style = Stroke(2.dp.toPx()))
+            val outside = Path().apply {
+                fillType = PathFillType.EvenOdd
+                addRect(Rect(0f, 0f, w, h))
+                addPath(path)
+            }
+            drawPath(outside, veil)
+            listOf(1f to 6f, 2f to 4f, 3f to 2f).forEach { (dy, width) ->
+                translate(top = dy.dp.toPx()) { drawPath(path, Color.Black.copy(alpha = 0.1f), style = Stroke(width.dp.toPx())) }
+            }
+            drawCountry(c, path)
+            innerGlow(path)
         }
 
         val marked = countries.filter { statuses[it.code] != null || it.code == selected }.sortedByDescending { it.area }
@@ -367,7 +396,7 @@ private fun InteractiveWorldMap(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).border(1.5.dp, Color.White, CircleShape))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color.hex(CountryStatus.Visited.color)).border(2.dp, glowTint.copy(alpha = 0.8f), CircleShape))
                     Spacer(Modifier.width(4.dp))
                     Text("TNA", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
