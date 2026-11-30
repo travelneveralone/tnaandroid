@@ -135,6 +135,7 @@ object CountryMapRules {
         scope: CountryListScope,
         continent: Continent?,
         search: String,
+        tna: Set<String> = emptySet(),
     ): List<Pair<String, String>> {
         val q = search.trim().lowercase()
         if (q.isNotEmpty()) return all.filter { it.second.lowercase().contains(q) }
@@ -142,6 +143,7 @@ object CountryMapRules {
             (continent == null || Continent.byCode[code] == continent) && when (scope) {
                 CountryListScope.All -> true
                 CountryListScope.Mine -> display[code]?.isBeen == true
+                CountryListScope.Tna -> code in tna
                 CountryListScope.Wants -> display[code] == CountryStatus.Wants
             }
         }
@@ -661,10 +663,14 @@ fun CountriesSheet(app: AppModel) {
                 Chip("Все континенты", continent == null) { continent = null }
                 Continent.entries.forEach { c -> Chip(c.title, continent == c) { continent = if (continent == c) null else c } }
             }
-            val items = CountryMapRules.filtered(CountryMapRules.allCountries, display, scope, continent, search)
+            val items = CountryMapRules.filtered(CountryMapRules.allCountries, display, scope, continent, search, app.tnaCountryCodes)
             if (items.isEmpty()) {
                 Text(
-                    if (scope == CountryListScope.Wants) "Пока нет стран в «Хочу»." else "Ничего не нашлось.",
+                    when (scope) {
+                        CountryListScope.Wants -> "Пока нет стран в «Хочу»."
+                        CountryListScope.Tna -> "Пока нет стран, где ты был с TNA."
+                        else -> "Ничего не нашлось."
+                    },
                     color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
                 )

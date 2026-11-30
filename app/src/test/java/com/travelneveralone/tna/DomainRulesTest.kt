@@ -390,6 +390,10 @@ class DomainRulesTest {
         assertEquals(listOf("MEX" to "Мексика"), CountryMapRules.filtered(all, display, CountryListScope.All, Continent.NorthAmerica, ""))
         // Search ignores the scope and continent chips.
         assertEquals(listOf("GEO" to "Грузия"), CountryMapRules.filtered(all, display, CountryListScope.Wants, Continent.Europe, " груз "))
+        // TNA-199: «С TNA» lists only countries travelled with TNA.
+        assertEquals(listOf("GEO" to "Грузия", "RUS" to "Россия"),
+            CountryMapRules.filtered(all, display, CountryListScope.Tna, null, "", setOf("RUS", "GEO")))
+        assertEquals(emptyList<Pair<String, String>>(), CountryMapRules.filtered(all, display, CountryListScope.Tna, null, ""))
     }
 
     @Test

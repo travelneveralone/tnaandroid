@@ -64,7 +64,7 @@ data class CountryStats(
 }
 
 /// Which part of the checklist is shown.
-enum class CountryListScope(val title: String) { All("Все"), Mine("Мои"), Wants("Хочу") }
+enum class CountryListScope(val title: String) { All("Все"), Mine("Мои"), Tna("С TNA"), Wants("Хочу") }
 
 /// Zoom + centre of the interactive map, in the atlas' unit space (0…1), which
 /// is fitted into the view "contain"-style at zoom 1.
