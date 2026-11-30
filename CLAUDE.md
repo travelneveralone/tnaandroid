@@ -27,7 +27,7 @@ Kotlin + Jetpack Compose клиент Travel Never Alone. Это мобильн�
 Флейворы, как схемы iOS:
 
 - `beta` - `com.travelneveralone.android.beta`, тестовый Supabase
-- `prod` - `com.travelneveralone.android`, боевой Supabase
+- `prod` - `com.travelneveralone.android`, prod Supabase
 
 `AppConfig.useMock` переключает фикстуры и живой бэкенд (по умолчанию живой, как в iOS).
 
