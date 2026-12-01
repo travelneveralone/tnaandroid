@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.GpsFixed
@@ -551,6 +552,28 @@ private fun SmallStat(value: String, title: String, icon: ImageVector, color: Co
     }
 }
 
+/// «Ты в топ 5%» among TNA travellers, or how many countries are left to the
+/// next step. A personal cheer-up: there is no list of places anywhere.
+@Composable
+private fun TravellerRankCard(standing: TravellerRank.Standing) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(TnaColor.surface).border(1.dp, TnaColor.stroke, shape).padding(16.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(48.dp).clip(CircleShape).background(TnaColor.accentBrush), contentAlignment = Alignment.Center) {
+            Icon(if (standing.top == null) Icons.Filled.Flag else Icons.Filled.EmojiEvents, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(standing.headline, style = displayStyle(if (standing.top == null) 18 else 22))
+            Text("среди путешественников TNA по числу стран", color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            standing.goal?.let { Text(it, color = TnaColor.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
 /// One bar per continent: «Европа 30 из 52». Untouched ones stay grey.
 @Composable
 private fun ContinentsBlock(stats: CountryStats) {
@@ -674,6 +697,13 @@ fun CountriesSheet(app: AppModel) {
             SelectedCard(selected, app.countries, display, app.tnaCountryCodes, editable = true, onToggle = ::toggle) { selected = null }
         }
         StatTiles(stats, app.tnaCountryCodes.size)
+        val standing = app.travellerRank.standing(stats.been)
+        // Keep the last card on screen while it animates away.
+        var shownStanding by remember { mutableStateOf(standing) }
+        if (standing != null) shownStanding = standing
+        AnimatedVisibility(standing != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            shownStanding?.let { TravellerRankCard(it) }
+        }
         ContinentsBlock(stats)
         FlagsBlock("Собранные флаги", CountryMapRules.beenCodes(display), "Отметь страны, где ты был, - здесь появятся их флаги.", ::show)
         CountryMapRules.wantsCodes(display).takeIf { it.isNotEmpty() }?.let { FlagsBlock("Хочу посетить", it, "", ::show) }
@@ -847,9 +877,15 @@ private fun CountryMapFullScreen(
 
 /// «Мои страны» on the passport: headline numbers and the first flags; opens the sheet.
 @Composable
-fun CountriesPassportCard(statuses: Map<String, CountryStatus>, tna: Set<String>, onOpen: () -> Unit) {
+fun CountriesPassportCard(
+    statuses: Map<String, CountryStatus>,
+    tna: Set<String>,
+    rank: TravellerRank = TravellerRank.empty,
+    onOpen: () -> Unit,
+) {
     val display = CountryMapRules.display(statuses, tna)
     val stats = CountryStats.of(display)
+    val top = rank.standing(stats.been)?.top
     val codes = CountryMapRules.beenCodes(display)
     val shape = RoundedCornerShape(24.dp)
     Column(
@@ -864,6 +900,12 @@ fun CountriesPassportCard(statuses: Map<String, CountryStatus>, tna: Set<String>
             PassportFigure("${stats.been}", pluralRU(stats.been, "страна", "страны", "стран"))
             PassportFigure("${stats.worldPercent}%", "мира")
             PassportFigure("${stats.continentsVisited}", "из 7 континентов")
+        }
+        if (top != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Filled.EmojiEvents, null, tint = TnaColor.hands[2], modifier = Modifier.size(16.dp))
+                Text("Топ $top% путешественников TNA", color = TnaColor.hands[2], fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
         }
         if (codes.isEmpty()) {
             Text("Отметь, где ты уже был, - соберёшь флаги и процент мира.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.Medium)

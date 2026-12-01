@@ -1064,6 +1064,22 @@ class TnaRepository(
             .toSet()
     }
 
+    /** «Топ N% путешественников TNA» ladder (0207). Rebuilt once a day on the
+     *  server, so an hour of cache is plenty; offline the cached copy. Never
+     *  throws: `TravellerRank.empty` when there is nothing. */
+    suspend fun travellerRank(): TravellerRank {
+        if (AppConfig.useMock) return TravellerRank.mock
+        val raw = runCatching { api.rpc("traveller_rank", "{}", ttlSec = 3600) }.getOrNull() ?: return TravellerRank.empty
+        val obj = runCatching { json.parseToJsonElement(raw).jsonObjectOrNull() }.getOrNull() ?: return TravellerRank.empty
+        val steps = (obj["ladder"]?.arrayOrEmpty() ?: emptyList()).mapNotNull { el ->
+            val row = el.jsonObjectOrNull() ?: return@mapNotNull null
+            val percent = row.int("percent") ?: return@mapNotNull null
+            val countries = row.int("countries") ?: return@mapNotNull null
+            TravellerRank.Step(percent, countries)
+        }
+        return TravellerRank(steps)
+    }
+
     suspend fun applyReferral(code: String): ReferralResult {
         val raw = runCatching {
             api.rpc("apply_referral", buildJsonObject { put("p_code", code.trim()) }.toString())

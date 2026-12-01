@@ -106,7 +106,7 @@ fun PassportScreen(app: AppModel) {
         ) {
             item { PassportHeader(app, data) }
             item { PassportMap(data.places, app.network.isOnline) }
-            item { CountriesPassportCard(app.countries, app.tnaCountryCodes) { app.loadCountries(); app.sheet = Sheet.Countries } }
+            item { CountriesPassportCard(app.countries, app.tnaCountryCodes, app.travellerRank) { app.loadCountries(); app.sheet = Sheet.Countries } }
             item { StatsGrid(data.stats) }
             item { LevelCard(data) }
             item { StampsSection(data.stamps) }

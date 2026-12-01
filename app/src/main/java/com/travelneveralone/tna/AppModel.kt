@@ -156,6 +156,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var referralNote by mutableStateOf<String?>(null)
     var countries by mutableStateOf<Map<String, CountryStatus>>(emptyMap())
     var tnaCountryCodes by mutableStateOf<Set<String>>(emptySet())
+    /// «Топ N%» ladder (0207) - for the person's own map only.
+    var travellerRank by mutableStateOf(TravellerRank.empty)
     var companions by mutableStateOf<List<TravelCompanion>>(emptyList())
     var prefsState by mutableStateOf(NotificationPrefs())
     var profile by mutableStateOf(ProfileDraft())
@@ -889,6 +891,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         // Offline: keep what is already on screen instead of blanking the map.
         countries = runCatching { repo.myCountries() }.getOrDefault(countries)
         tnaCountryCodes = runCatching { repo.tnaCodes() }.getOrDefault(tnaCountryCodes)
+        travellerRank = repo.travellerRank()
     }
 
     fun loadCompanions() = viewModelScope.launch {

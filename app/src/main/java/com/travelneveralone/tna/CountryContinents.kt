@@ -124,3 +124,67 @@ data class WorldMapCamera(val zoom: Float = 1f, val cx: Float = 0.5f, val cy: Fl
         )
     }
 }
+
+/// «Ты в топ 5% путешественников TNA» (TNACloud 0207): the ladder from
+/// `traveller_rank()` - how many countries each step takes - and where a
+/// given count lands on it. The ladder is rebuilt on the server once a day;
+/// the count is the live one, so ticking a country moves the person at once.
+/// Empty below the server's threshold of people - then nothing is shown.
+/// iOS twin: `TravellerRank` in CountryModels.swift.
+class TravellerRank(steps: List<Step>) {
+    data class Step(val percent: Int, val countries: Int)
+
+    /// Where a count sits: the best step reached and the closest one above.
+    data class Standing(
+        /// «топ N%», null below every step (the bottom half).
+        val top: Int?,
+        /// The next step, null at the top or when it is too far to motivate.
+        val next: Goal?,
+    ) {
+        data class Goal(val percent: Int, val more: Int)
+
+        /// «Ты в топ 5%» or, below the steps, «Ещё 2 страны - и ты в топ 50%».
+        val headline: String
+            get() = when {
+                top != null -> "Ты в топ $top%"
+                next != null -> "Ещё ${next.more} ${pluralRU(next.more, "страна", "страны", "стран")} - и ты в топ ${next.percent}%"
+                else -> ""
+            }
+
+        /// «Ещё 3 страны - и топ 1%» under a reached step.
+        val goal: String?
+            get() = if (top != null && next != null)
+                "Ещё ${next.more} ${pluralRU(next.more, "страна", "страны", "стран")} - и топ ${next.percent}%"
+            else null
+    }
+
+    /// Ascending by percent: 1% first.
+    val steps: List<Step> = steps.sortedBy { it.percent }
+
+    fun standing(been: Int): Standing? {
+        if (steps.isEmpty() || been <= 0) return null
+        val top = steps.firstOrNull { been >= it.countries }?.percent
+        val next = steps
+            .filter { it.countries > been && (top == null || it.percent < top) }
+            .maxByOrNull { it.percent }
+            ?.let { Standing.Goal(it.percent, it.countries - been) }
+            ?.takeIf { it.more <= MAX_GAP }
+        if (top == null && next == null) return null
+        return Standing(top, next)
+    }
+
+    override fun equals(other: Any?): Boolean = other is TravellerRank && other.steps == steps
+    override fun hashCode(): Int = steps.hashCode()
+
+    companion object {
+        val empty = TravellerRank(emptyList())
+
+        /// A goal further than this isn't shown: «ещё 25 стран» doesn't cheer anyone up.
+        const val MAX_GAP = 10
+
+        /// Mock ladder, same as iOS MockCountriesService: four countries → «топ 30%».
+        val mock = TravellerRank(listOf(
+            Step(50, 2), Step(30, 4), Step(20, 6), Step(10, 9), Step(5, 13), Step(1, 25),
+        ))
+    }
+}

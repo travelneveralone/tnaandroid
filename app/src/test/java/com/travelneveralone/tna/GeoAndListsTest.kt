@@ -220,4 +220,50 @@ class GeoAndListsTest {
         assertEquals("55.751244, 37.618423", LocationText.coordinates(LocationData(55.7512443, 37.6184229)))
         assertEquals("-33.868800, 151.209300", LocationText.coordinates(LocationData(-33.8688, 151.2093)))
     }
+
+    // ── «Топ N% путешественников TNA» (0207) ─────────────────────────────
+    // 50%: 3, 30%: 4, 20%: 6, 10%: 10, 5% and 1%: 11 - the smoke test's ladder.
+    private val rank = TravellerRank(listOf(
+        TravellerRank.Step(50, 3), TravellerRank.Step(1, 11), TravellerRank.Step(30, 4),
+        TravellerRank.Step(20, 6), TravellerRank.Step(10, 10), TravellerRank.Step(5, 11),
+    ))
+
+    @Test
+    fun rankEmptyLadderOrNoCountriesShowsNothing() {
+        assertNull(TravellerRank.empty.standing(40))
+        assertNull(rank.standing(0))
+    }
+
+    @Test
+    fun rankBottomHalfGetsAGoalNotAPlace() {
+        val s = rank.standing(1)!!
+        assertNull(s.top)
+        assertEquals(TravellerRank.Standing.Goal(50, 2), s.next)
+        assertEquals("Ещё 2 страны - и ты в топ 50%", s.headline)
+        assertNull(s.goal)
+    }
+
+    @Test
+    fun rankReachedStepAndTheClosestOneAbove() {
+        val s = rank.standing(4)!!
+        assertEquals(30, s.top)
+        assertEquals(TravellerRank.Standing.Goal(20, 2), s.next)
+        assertEquals("Ты в топ 30%", s.headline)
+        assertEquals("Ещё 2 страны - и топ 20%", s.goal)
+    }
+
+    @Test
+    fun rankTiedStepsPickTheBestOne() {
+        assertEquals(TravellerRank.Standing.Goal(5, 1), rank.standing(10)!!.next)
+        val top = rank.standing(11)!!
+        assertEquals(1, top.top)
+        assertNull(top.next)
+    }
+
+    @Test
+    fun rankFarGoalIsHidden() {
+        val far = TravellerRank(listOf(TravellerRank.Step(50, 20)))
+        assertNull(far.standing(2))
+        assertEquals(10, far.standing(10)!!.next!!.more)
+    }
 }
