@@ -84,6 +84,43 @@ class SupportChatInfoTest {
         assertEquals("Сейчас не на связи", broken.headerStatus(msk(2026, 11, 25, 12), moscow))
     }
 
+    // The name in cases (0208) - iOS nameIsDeclinedByTheAdminsForms and the tests after it.
+
+    @Test fun nameIsDeclinedByTheAdminsForms() {
+        assertEquals("Службы заботы TNA", info.name(SupportNameCase.Genitive))
+        assertEquals("Службе заботы TNA", info.name(SupportNameCase.Dative))
+        assertEquals("Службу заботы TNA", info.name(SupportNameCase.Accusative))
+        assertEquals("Службой заботы TNA", info.name(SupportNameCase.Instrumental))
+        assertEquals("Службе заботы TNA", info.name(SupportNameCase.Prepositional))
+    }
+
+    @Test fun emptyFormDeclinesTheWordChat() {
+        val renamed = info.copy(title = "Мы на связи", titleGen = "", titleDat = "", titleAcc = "  ", titleIns = "", titlePre = "")
+        assertEquals("чата «Мы на связи»", renamed.name(SupportNameCase.Genitive))
+        assertEquals("чату «Мы на связи»", renamed.name(SupportNameCase.Dative))
+        assertEquals("чат «Мы на связи»", renamed.name(SupportNameCase.Accusative))
+        assertEquals("чатом «Мы на связи»", renamed.name(SupportNameCase.Instrumental))
+        assertEquals("чате «Мы на связи»", renamed.name(SupportNameCase.Prepositional))
+    }
+
+    @Test fun parsesTheFormsFromTheBackend() {
+        val got = SupportChatInfo.parse("""
+            {"title": "Команда TNA", "title_gen": "Команды TNA", "title_dat": "Команде TNA",
+             "title_acc": " Команду TNA ", "title_ins": "Командой TNA", "title_pre": ""}
+        """.trimIndent())
+        assertEquals("Команду TNA", got.name(SupportNameCase.Accusative))
+        assertEquals("Командой TNA", got.name(SupportNameCase.Instrumental))
+        assertEquals("чате «Команда TNA»", got.name(SupportNameCase.Prepositional))
+    }
+
+    @Test fun formsOfTheBuiltInNameNeverLeakToAnotherName() {
+        assertEquals("чат «Мы на связи»", SupportChatInfo.parse("""{"title": "Мы на связи"}""").name(SupportNameCase.Accusative))
+        assertEquals("Службу заботы TNA", SupportChatInfo.parse("""{"title": "Служба заботы TNA"}""").name(SupportNameCase.Accusative))
+        // The admin emptied the forms on purpose - they stay empty.
+        assertEquals("чат «Служба заботы TNA»",
+            SupportChatInfo.parse("""{"title": "Служба заботы TNA", "title_acc": ""}""").name(SupportNameCase.Accusative))
+    }
+
     @Test fun parsesBackendAnswer() {
         val got = SupportChatInfo.parse("""
             {"title": "Мы на связи", "time_zone": "Europe/Moscow", "opens_at": "09:00",

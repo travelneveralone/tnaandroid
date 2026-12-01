@@ -37,7 +37,29 @@ data class SupportChatInfo(
     /** Ready first messages; a tap drops one into the message field. */
     val hints: List<String>,
     val teamPhotoUrl: String?,
+    /** The name in the other cases, as the admin typed them (TNACloud 0208).
+     *  Empty - not filled in. Read them through [name], which then says
+     *  «чат «<title>»» instead. */
+    val titleGen: String = "",
+    val titleDat: String = "",
+    val titleAcc: String = "",
+    val titleIns: String = "",
+    val titlePre: String = "",
 ) {
+    /** The chat's name inside a sentence: «Написать в ${info.name(SupportNameCase.Accusative)}».
+     *  For an empty form the word «чат» is declined instead - «чат «Мы на связи»» -
+     *  which is correct for any name. iOS SupportChatInfo.name(_:). */
+    fun name(nameCase: SupportNameCase): String {
+        val (form, chat) = when (nameCase) {
+            SupportNameCase.Genitive -> titleGen to "чата"
+            SupportNameCase.Dative -> titleDat to "чату"
+            SupportNameCase.Accusative -> titleAcc to "чат"
+            SupportNameCase.Instrumental -> titleIns to "чатом"
+            SupportNameCase.Prepositional -> titlePre to "чате"
+        }
+        return form.trim().ifEmpty { "$chat «$title»" }
+    }
+
     val zone: ZoneId get() = runCatching { ZoneId.of(timeZone) }.getOrElse { ZoneId.of("Europe/Moscow") }
 
     fun availability(now: Instant): SupportAvailability {
@@ -158,6 +180,11 @@ data class SupportChatInfo(
                 "Добрый день! Хотел(а) уточнить вопросы, связанные с оплатой тура",
             ),
             teamPhotoUrl = null,
+            titleGen = "Службы заботы TNA",
+            titleDat = "Службе заботы TNA",
+            titleAcc = "Службу заботы TNA",
+            titleIns = "Службой заботы TNA",
+            titlePre = "Службе заботы TNA",
         )
 
         private val JSON = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -173,8 +200,16 @@ data class SupportChatInfo(
                 ?.mapNotNull { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
             fun ints(key: String): List<Int>? = (obj[key] as? JsonArray)
                 ?.mapNotNull { runCatching { it.jsonPrimitive.intOrNull }.getOrNull() }
+            val title = text("title", d.title)
+            // The forms belong to one name. A backend without 0208 sends none: the
+            // built-in ones then fit only the built-in name. A key that is there
+            // is the admin's word, even when empty.
+            fun form(key: String, builtIn: String): String {
+                if (!obj.containsKey(key)) return if (title == d.title) builtIn else ""
+                return runCatching { obj[key]?.jsonPrimitive?.contentOrNull }.getOrNull()?.trim().orEmpty()
+            }
             return SupportChatInfo(
-                title = text("title", d.title),
+                title = title,
                 timeZone = text("time_zone", d.timeZone),
                 opensAt = text("opens_at", d.opensAt),
                 closesAt = text("closes_at", d.closesAt),
@@ -184,6 +219,11 @@ data class SupportChatInfo(
                 greetingText = text("greeting_text", d.greetingText),
                 hints = strings("hints") ?: d.hints,
                 teamPhotoUrl = text("team_photo_url", "").ifEmpty { null },
+                titleGen = form("title_gen", d.titleGen),
+                titleDat = form("title_dat", d.titleDat),
+                titleAcc = form("title_acc", d.titleAcc),
+                titleIns = form("title_ins", d.titleIns),
+                titlePre = form("title_pre", d.titlePre),
             )
         }
 
@@ -212,6 +252,9 @@ data class SupportChatInfo(
 }
 
 /** Is someone answering right now, and until / from when. */
+/** Grammatical cases the app needs the support chat's name in. */
+enum class SupportNameCase { Genitive, Dative, Accusative, Instrumental, Prepositional }
+
 sealed interface SupportAvailability {
     data class Online(val until: Instant) : SupportAvailability
     /** null - the schedule has no working hours in the next two weeks. */

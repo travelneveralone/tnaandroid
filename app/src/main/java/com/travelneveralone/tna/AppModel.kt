@@ -286,6 +286,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         runCatching { repo.fetchThreads() }.onSuccess { threads = it }
     }
 
+    /** Support chat name, hours and texts: re-read wherever they are shown (the
+     *  backend answer is cached for 10 minutes). */
+    fun refreshSupportInfo() {
+        viewModelScope.launch {
+            val info = repo.supportChatInfo()
+            if (info != supportInfo) supportInfo = info
+        }
+    }
+
     fun openThread(thread: ChatThread) {
         // Writing to support is an action, so it needs an account (as on iOS).
         if (thread.isSupport && !account.isRegistered && !AppConfig.useMock) {
@@ -294,10 +303,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
         openChat = thread
         messages = emptyList()
-        if (thread.isSupport) viewModelScope.launch {
-            val info = repo.supportChatInfo()
-            if (info != supportInfo) supportInfo = info
-        }
+        if (thread.isSupport) refreshSupportInfo()
         viewModelScope.launch {
             // Never read or write the placeholder: resolve the real support thread first.
             val live = resolveThread(thread)
@@ -1081,7 +1087,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /// Success screen «В чат с Аней»: close the sheet and open the support thread.
+    /// Success screen «Написать в <support chat>»: close the sheet and open the support thread.
     fun openManagerChat() {
         sheet = null
         openTour = null

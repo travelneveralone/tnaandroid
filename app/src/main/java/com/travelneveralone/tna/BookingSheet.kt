@@ -172,6 +172,9 @@ fun SubmitButton(title: String, busy: Boolean, enabled: Boolean, onClick: () -> 
 
 @Composable
 private fun BookingSuccess(app: AppModel, form: BookingForm) {
+    // The support chat's name, declined by the admin's forms (iOS BookingSheet).
+    LaunchedEffect(Unit) { app.refreshSupportInfo() }
+    val supportName = app.supportInfo.name(SupportNameCase.Accusative)
     Column(
         Modifier.fillMaxWidth().background(TnaColor.elevated).padding(horizontal = 24.dp).padding(top = 30.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -185,7 +188,7 @@ private fun BookingSuccess(app: AppModel, form: BookingForm) {
         Text(if (form.isWaitlist) "ТЫ В СПИСКЕ!" else "ЗАЯВКА ОТПРАВЛЕНА!", style = displayStyle(30), textAlign = TextAlign.Center)
         Text(
             if (form.isWaitlist) "Напишем, как только освободится место на «${form.tour.name} · ${form.departureText}»"
-            else "Аня уже видит твою заявку на «${form.tour.name} · ${form.departureText}» и скоро напишет",
+            else "Мы уже видим твою заявку на «${form.tour.name} · ${form.departureText}» и скоро напишем",
             color = TnaColor.subtle,
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
@@ -197,9 +200,9 @@ private fun BookingSuccess(app: AppModel, form: BookingForm) {
         }
         Gap(12)
         if (app.account.isRegistered) {
-            PrimaryButton("В чат с Аней", icon = Icons.AutoMirrored.Filled.Chat) { app.openManagerChat() }
+            PrimaryButton("Написать в $supportName", icon = Icons.AutoMirrored.Filled.Chat) { app.openManagerChat() }
         } else {
-            Text("Подтверди номер, чтобы видеть статус заявки и писать Ане", color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+            Text("Подтверди номер, чтобы видеть статус заявки и писать в $supportName", color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
             PrimaryButton("Подтвердить номер", icon = Icons.Filled.VerifiedUser) {
                 app.loginPhone = form.phone
                 app.loginStep = 0
