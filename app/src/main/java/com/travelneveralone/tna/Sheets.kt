@@ -1,6 +1,7 @@
 package com.travelneveralone.tna
 
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CreditCard
 import java.util.UUID
 import androidx.compose.material.icons.filled.ExpandMore
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -285,26 +287,20 @@ fun LoginSheet(app: AppModel) {
                 enabled = !app.loginBusy && app.loginCode.length >= LOGIN_CODE_LENGTH,
                 icon = Icons.Filled.Check,
             ) { app.verifyCode { done = true } }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val wait = app.codeCooldown.secondsUntilNewCode(app.loginPhone, now)
                 if (wait > 0) {
-                    Text("Повторная отправка возможна через ${CodeCooldown.countdown(wait)}", color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Box(Modifier.fillMaxWidth().heightIn(min = 50.dp), contentAlignment = Alignment.Center) {
+                        Text("Повторная отправка возможна через ${CodeCooldown.countdown(wait)}", color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
                 } else {
-                    Text(
+                    SecondaryButton(
                         if (app.loginBusy) "Отправляем…" else "Отправить код ещё раз",
-                        color = TnaColor.accent,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.pressable(enabled = !app.loginBusy) { app.requestCode(forceNew = true) },
-                    )
+                        enabled = !app.loginBusy,
+                        icon = Icons.Filled.Refresh,
+                    ) { app.requestCode(forceNew = true) }
                 }
-                Text(
-                    "Изменить номер",
-                    color = TnaColor.accent,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.pressable(enabled = !app.loginBusy) { app.changeLoginNumber() },
-                )
+                SecondaryButton("Изменить номер", enabled = !app.loginBusy, icon = Icons.Filled.Edit) { app.changeLoginNumber() }
             }
         }
         app.loginError?.let { Text(it, color = TnaColor.danger, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }

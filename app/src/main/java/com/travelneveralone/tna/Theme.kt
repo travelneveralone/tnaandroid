@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,6 +83,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -311,6 +313,32 @@ fun PrimaryButton(title: String, enabled: Boolean = true, icon: ImageVector? = n
             Spacer(Modifier.width(8.dp))
         }
         Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    }
+}
+
+/// Outlined full-width button for the second action next to [PrimaryButton]
+/// («Отправить код ещё раз», «Изменить номер»): a whole row to hit with a
+/// thumb, not a line of link text (iOS `SecondaryButton`).
+@Composable
+fun SecondaryButton(title: String, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .clip(shape)
+            .background(TnaColor.surface)
+            .border(1.5.dp, TnaColor.accent.copy(alpha = 0.35f), shape)
+            .alpha(if (enabled) 1f else 0.5f)
+            .pressable(enabled = enabled, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = TnaColor.accent, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(title, color = TnaColor.accent, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
     }
 }
 

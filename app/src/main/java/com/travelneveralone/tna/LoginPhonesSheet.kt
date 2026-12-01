@@ -20,6 +20,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -120,9 +122,9 @@ fun LoginPhonesSheet(app: AppModel) {
                     enabled = !flow.busy && flow.codeIsComplete,
                     icon = Icons.Filled.Check,
                 ) { scope.launch { flow.confirm() } }
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    LinkText("Отправить ещё раз", enabled = !flow.busy) { scope.launch { flow.resendCode() } }
-                    LinkText("Изменить номер", enabled = !flow.busy) { flow.editNumber() }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton("Отправить ещё раз", enabled = !flow.busy, icon = Icons.Filled.Refresh) { scope.launch { flow.resendCode() } }
+                    SecondaryButton("Изменить номер", enabled = !flow.busy, icon = Icons.Filled.Edit) { flow.editNumber() }
                 }
             }
         }

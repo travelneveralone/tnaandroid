@@ -525,7 +525,10 @@ class AuthSession(
     suspend fun verify(phone: String, code: String): ReturningCustomer? = withContext(Dispatchers.IO) {
         val digits = PhoneNumber.digits(phone)
         val body = """{"type":"sms","phone":"$digits","token":"$code"}"""
-        val (status, text) = exchange("/auth/v1/verify", body, bearer = null)
+        // login-code, not GoTrue's /verify: the person types 4 digits (a flash
+        // call), GoTrue's code is 6; the function finds the full code and
+        // answers with GoTrue's own response (TNACloud 0210, iOS AuthSession).
+        val (status, text) = exchange("/functions/v1/login-code", body, bearer = null)
         if (status !in 200..299) throw CodeVerifyException(status)
         store(text)
         // An SMS sign-in supersedes whatever an earlier sign-out kept.
