@@ -248,6 +248,8 @@ data class BookingRequest(
     /** A certificate that passed the PIN check: linked to the request (TNA-120). */
     val certificateCode: String? = null,
     val certificatePin: String? = null,
+    /** The traveller ticked «Списать бонусы» (TNA-191) - stored as `bonus_wanted`. */
+    val bonusWanted: Boolean = false,
 ) {
     val subject: String
         get() = listOf(tourName, departureLabel).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -647,6 +649,8 @@ data class BonusSummary(
     val pending: Int,
     val bound: Boolean,
     val expiresOn: String? = null,
+    /** The 10-day window after the last trip is open (TNACloud 0211); null when closed. */
+    val window: BonusWindow? = null,
 ) {
     val profileLine: String?
         get() {
@@ -662,6 +666,15 @@ data class BonusSummary(
             return "Сгорят ${BonusCopy.shortDate(date)}"
         }
 }
+
+/** `my_bonus_summary.window` (0211): the trip, the last day of the window (inclusive), the amounts. */
+data class BonusWindow(
+    val tour: String,
+    val endsOn: String,
+    val until: String,
+    val amount: Int,
+    val doubled: Int,
+)
 
 data class BonusLine(
     val id: UUID,

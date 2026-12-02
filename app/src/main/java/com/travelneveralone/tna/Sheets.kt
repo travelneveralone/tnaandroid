@@ -748,6 +748,8 @@ private class IndividualRequest {
     var done by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     val cert = CertificateRedemption()
+    /** «Списать бонусы» (TNA-191), shared with the booking form. */
+    val bonus = BonusWish()
 
     val hasRange: Boolean
         get() {
@@ -778,7 +780,10 @@ fun IndividualSheet(app: AppModel) {
                 val full = listOf(d.lastName, d.firstName, d.patronymic).filter { it.isNotBlank() }.joinToString(" ")
                 if (full.isNotBlank()) form.name = full
             }
-            runCatching { app.repo.bonusSummary() }.getOrNull()?.let { form.alreadyReferred = it.bound }
+            runCatching { app.repo.bonusSummary() }.getOrNull()?.let {
+                form.alreadyReferred = it.bound
+                form.bonus.apply(it)
+            }
         }
     }
     if (form.done) {
@@ -815,6 +820,7 @@ fun IndividualSheet(app: AppModel) {
                 Text("6 000 ₽ скидкой на первую поездку. Код можно назвать и менеджеру.", color = TnaColor.subtle, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
             CertificateBox(form.cert, onLoad = { app.loadMyCertificates(form.cert) }, onPick = { app.pickCertificate(form.cert, it) }) { app.checkCertificate(form.cert) }
+            if (form.bonus.isOffered) BonusBox(form.bonus)
         }
         form.error?.let { Text(it, color = Color.hex(0xE85C68), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
         SubmitButton("Подобрать авторский тур", busy = form.submitting, enabled = form.canSubmit) {
@@ -829,7 +835,7 @@ fun IndividualSheet(app: AppModel) {
                         form.alreadyReferred = true
                         form.referralAccepted = applied == ReferralResult.Ok
                     }
-                    val details = listOfNotNull("Направление: ${form.destination}", "Даты: ${form.datesText}", form.cert.detailsLine)
+                    val details = listOfNotNull("Направление: ${form.destination}", "Даты: ${form.datesText}", form.cert.detailsLine, form.bonus.detailsLine)
                     app.repo.submitBooking(
                         BookingRequest(
                             // amoCRM, the admin and the support chat show the headline
@@ -843,6 +849,7 @@ fun IndividualSheet(app: AppModel) {
                             details = details,
                             certificateCode = form.cert.verifiedCode,
                             certificatePin = form.cert.verifiedPin,
+                            bonusWanted = form.bonus.requested,
                         )
                     )
                 }

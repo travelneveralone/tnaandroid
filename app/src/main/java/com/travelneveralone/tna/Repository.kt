@@ -95,6 +95,8 @@ class TnaRepository(
             put("people_count", request.peopleCount)
             put("note", "${request.headline}: ${request.subject}$companionNote")
             request.departureId?.let { put("departure_id", it.toString()) }
+            // Only when ticked: an untouched form posts exactly what it did before 0211.
+            if (request.bonusWanted) put("bonus_wanted", true)
             put("source", "app")
         }.toString()
         val created = bookingClosedMapping { api.post("bookings", body, prefer = "return=representation") }
@@ -379,6 +381,16 @@ class TnaRepository(
             pending = obj.int("pending") ?: 0,
             bound = obj.bool("bound") == true,
             expiresOn = obj.str("expires_on"),
+            window = obj["window"]?.jsonObjectOrNull()?.let { w ->
+                val until = w.str("until") ?: return@let null
+                BonusWindow(
+                    tour = w.str("tour").orEmpty(),
+                    endsOn = w.str("ends_on").orEmpty(),
+                    until = until,
+                    amount = w.int("amount") ?: 5_000,
+                    doubled = w.int("doubled") ?: 10_000,
+                )
+            },
         )
     }.getOrNull()
 

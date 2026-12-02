@@ -178,6 +178,8 @@ class BookingForm(
     var isDone by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
     val cert = CertificateRedemption()
+    /** «Списать бонусы» (TNA-191), shared with the individual-tour form. */
+    val bonus = BonusWish()
 
     val isCustomDates: Boolean get() = departure == null
     val isWaitlist: Boolean get() = departure?.isSoldOut == true
@@ -197,6 +199,8 @@ class BookingForm(
     val showsReferralField: Boolean get() = canRefer && !isWaitlist && !alreadyReferred
     val canAttachCompanions: Boolean get() = !isWaitlist
     val canUseCertificate: Boolean get() = !isWaitlist
+    /** The bonus tick: a real booking (not the waitlist) and a balance to spend. */
+    val showsBonusBox: Boolean get() = !isWaitlist && bonus.isOffered
 
     val companionSummary: String
         get() = if (companions.isEmpty()) "Добавить данные тех, для кого бронируешь" else "Выбрано: ${companions.size}"
@@ -237,7 +241,7 @@ class BookingForm(
             datesUnknown -> "Даты: по договорённости"
             else -> "Даты (свои): ${customDatesLabel ?: "не выбраны"}"
         }
-        return listOfNotNull("Тур: ${tour.name}", dates, cert.detailsLine)
+        return listOfNotNull("Тур: ${tour.name}", dates, cert.detailsLine, bonus.detailsLine)
     }
 
     fun request(): BookingRequest = BookingRequest(
@@ -251,6 +255,7 @@ class BookingForm(
         departureId = departure?.backendId,
         certificateCode = cert.verifiedCode,
         certificatePin = cert.verifiedPin,
+        bonusWanted = bonus.requested,
     )
 
     companion object {
@@ -265,6 +270,68 @@ class BookingForm(
             } else {
                 "${start.dayOfMonth} $m1 – ${end.dayOfMonth} $m2"
             }
+        }
+    }
+}
+
+/// «Списать бонусы» in a request form (iOS `BonusWish`, TNA-191). The traveller only
+/// asks: a manager writes the bonuses off in the admin panel's booking, up to 30% of
+/// the price. The request rides with the booking (`bonus_wanted`) and as a line in the
+/// support-chat message, which is what amoCRM shows managers.
+class BonusWish {
+    /** The tick. Off until the traveller turns it on - nothing is preselected. */
+    var wanted by mutableStateOf(false)
+    /** The caller's bonus account; null until loaded, and for guests. */
+    var summary by mutableStateOf<BonusSummary?>(null)
+        private set
+
+    fun apply(summary: BonusSummary?) {
+        this.summary = summary
+        if (!isOffered) wanted = false
+    }
+
+    /** Offered only when there is something to write off. */
+    val isOffered: Boolean get() = (summary?.available ?: 0) > 0
+
+    /** What goes into `bookings.bonus_wanted`. */
+    val requested: Boolean get() = wanted && isOffered
+
+    val balanceLine: String get() = balanceLine(summary?.available ?: 0)
+
+    /** Only while the 10-day window after the last trip is open. */
+    val windowLine: String? get() = summary?.window?.let { windowLine(it) }
+
+    /** Line for the support chat (and so for amo); null unless ticked. */
+    val detailsLine: String?
+        get() {
+            val s = summary
+            if (!requested || s == null) return null
+            return "Бонусы: хочу списать, на счёте ${Money.rubles(s.available)}"
+        }
+
+    companion object {
+        private val monthsGenitive = listOf(
+            "января", "февраля", "марта", "апреля", "мая", "июня",
+            "июля", "августа", "сентября", "октября", "ноября", "декабря",
+        )
+
+        fun balanceLine(available: Int): String =
+            "На счёте ${Money.rubles(available)}. Менеджер спишет их при оплате - бонусами можно закрыть до 30% цены тура."
+
+        fun windowLine(window: BonusWindow): String {
+            val tour = window.tour.trim()
+            val trip = if (tour.isEmpty()) "за прошлую поездку" else "за «$tour»"
+            return "Внесёшь предоплату до ${dayMonth(window.until)} включительно - ${Money.rubles(window.amount)} $trip станут ${Money.rubles(window.doubled)}, и их тоже можно списать на этот тур."
+        }
+
+        /** "2026-12-12" → "12 декабря". Anything else comes back as is. */
+        fun dayMonth(iso: String): String {
+            val parts = iso.split("-")
+            if (parts.size != 3) return iso
+            val month = parts[1].toIntOrNull() ?: return iso
+            val day = parts[2].toIntOrNull() ?: return iso
+            if (month !in 1..12) return iso
+            return "$day ${monthsGenitive[month - 1]}"
         }
     }
 }

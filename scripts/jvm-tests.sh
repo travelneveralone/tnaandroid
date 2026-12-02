@@ -22,7 +22,7 @@ KC="$CACHE/kotlinc/bin/kotlinc"
 SRC=app/src/main/java/com/travelneveralone/tna
 TST=app/src/test/java/com/travelneveralone/tna
 PURE="ChatListFormat CodeCooldown CountryContinents CountryFlags CountryNamesRU LoginCode Models ModelsExtra MockData PhoneCountryData PhoneInput ImageFocus WorldMap TripChecklist CatalogLogic"
-TESTS="GeoAndListsTest ChatBlockingTest ChatListFormatTest ChatLocationTest ChatModerationTest ChatRulesTest CompassSeasonTest FeaturedDateTest ModelRulesTest PhoneInputTest"
+TESTS="BonusWishTest GeoAndListsTest ChatBlockingTest ChatListFormatTest ChatLocationTest ChatModerationTest ChatRulesTest CompassSeasonTest FeaturedDateTest ModelRulesTest PhoneInputTest"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 src=(); for f in $PURE; do src+=("$SRC/$f.kt"); done

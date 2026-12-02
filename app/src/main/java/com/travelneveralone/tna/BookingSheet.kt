@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
@@ -123,6 +124,7 @@ fun BookingSheet(app: AppModel) {
                     }
                 }
                 if (form.canUseCertificate) CertificateBox(form.cert, onLoad = { app.loadMyCertificates(form.cert) }, onPick = { app.pickCertificate(form.cert, it) }) { app.checkCertificate(form.cert) }
+                if (form.showsBonusBox) BonusBox(form.bonus)
             }
             form.errorMessage?.let { Text(it, color = TnaColor.fire, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             Row(
@@ -477,6 +479,30 @@ private fun DayCell(day: LocalDate?, start: LocalDate?, end: LocalDate?, today: 
 private fun NavButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Box(Modifier.size(34.dp).clip(CircleShape).background(TnaColor.elevated).pressable(0.9f, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = TnaColor.accent, modifier = Modifier.size(20.dp))
+    }
+}
+
+/// «Списать бонусы» (iOS `BonusBox`, TNA-191): the tick, what is on the account and,
+/// while the 10-day window after the last trip is open, what prepaying in time adds.
+@Composable
+fun BonusBox(bonus: BonusWish) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(TnaColor.surface).border(1.dp, TnaColor.stroke, shape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Payments, null, tint = TnaColor.accent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Списать бонусы", color = TnaColor.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Switch(
+                checked = bonus.wanted,
+                onCheckedChange = { bonus.wanted = it },
+                colors = SwitchDefaults.colors(checkedTrackColor = TnaColor.accent, checkedThumbColor = Color.White),
+            )
+        }
+        Text(bonus.balanceLine, color = TnaColor.subtle, fontSize = 13.sp)
+        bonus.windowLine?.let { Text(it, color = TnaColor.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
 

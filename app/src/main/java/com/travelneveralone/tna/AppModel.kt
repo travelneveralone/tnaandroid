@@ -1024,7 +1024,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     val full = listOf(draft.lastName, draft.firstName, draft.patronymic).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
                     if (full.isNotEmpty()) next.name = full
                 }
-                runCatching { repo.bonusSummary() }.getOrNull()?.let { next.alreadyReferred = it.bound }
+                runCatching { repo.bonusSummary() }.getOrNull()?.let {
+                    next.alreadyReferred = it.bound
+                    next.bonus.apply(it)
+                }
                 if (companions.isEmpty()) loadCompanions()
             }
         }
