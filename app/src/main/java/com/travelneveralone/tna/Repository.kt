@@ -1171,6 +1171,8 @@ class TnaRepository(
 
         override suspend fun confirm(code: String): LoginPhoneOutcome = call("confirm") { put("code", code) }
 
+        override suspend fun sendCodeBySms(): LoginPhoneOutcome = call("sms") {}
+
         override suspend fun remove(phone: String): LoginPhoneOutcome = call("remove") { put("phone", phone) }
 
         private suspend fun call(action: String, fill: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): LoginPhoneOutcome =

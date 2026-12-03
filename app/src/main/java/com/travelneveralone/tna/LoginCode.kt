@@ -17,7 +17,18 @@ object LoginCode {
     fun sentText(phone: String): String = "Сейчас позвоним на ${PhoneNumber.pretty(phone)}"
 
     /// Under the code field: where the code is and what if no call comes.
-    const val CALL_HINT = "Отвечать не нужно: код - последние 4 цифры номера, с которого звонят. Если звонка не будет, код придёт в SMS"
+    const val CALL_HINT = "Отвечать не нужно: код - последние 4 цифры номера, с которого звонят. Если звонка нет, тот же код можно получить в SMS"
+
+    /// A flash call does not reach a number in roaming, and some operators drop
+    /// it silently. This long after the call the screen offers the code as an
+    /// SMS, once per code (TNACloud 0212; the server refuses earlier asks).
+    const val SMS_FALLBACK_AFTER_SECONDS = 20L
+
+    /// The button that asks for the code as an SMS.
+    const val SMS_BUTTON = "Звонка нет? Прислать код в SMS"
+
+    /// After the SMS went out.
+    const val SMS_SENT = "Отправили код в SMS. Он придёт в течение минуты"
 
     /// The field's placeholder.
     const val PLACEHOLDER = "Код из 4 цифр"

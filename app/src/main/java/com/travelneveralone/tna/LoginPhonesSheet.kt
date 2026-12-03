@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /// «Номера для входа» (iOS `Profile/LoginPhonesView`): the account's numbers,
@@ -116,6 +117,19 @@ fun LoginPhonesSheet(app: AppModel) {
             is LoginPhonesFlow.Step.Code -> {
                 Text(LoginCode.sentText(step.phone), color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Text(LoginCode.CALL_HINT, color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                // Re-read every second so «Прислать код в SMS» shows on time.
+                var now by remember { mutableStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(step) {
+                    while (true) {
+                        now = System.currentTimeMillis()
+                        delay(1000)
+                    }
+                }
+                CodeBySms(
+                    notice = flow.smsNotice,
+                    offered = flow.secondsUntilSmsFallback(now) == 0L,
+                    busy = flow.busy,
+                ) { scope.launch { flow.sendCodeBySms() } }
                 CodeInput(flow.code) { flow.code = it.filter(Char::isDigit).take(LoginPhonesFlow.CODE_LENGTH) }
                 PrimaryButton(
                     if (flow.busy) "Проверяем…" else "Привязать номер",

@@ -35,6 +35,23 @@ class CodeCooldownTest {
         assertEquals(50L, c.secondsUntilNewCode("79161234567", t0 + 10_000))
     }
 
+    @Test fun smsFallbackShowsAfterTheCallOnceForTheLiveCode() {
+        val c = CodeCooldown()
+        assertNull(c.secondsUntilSmsFallback(phone, t0))
+        c.recordSent(phone, t0)
+        assertEquals(20L, c.secondsUntilSmsFallback(phone, t0))
+        assertEquals(1L, c.secondsUntilSmsFallback(phone, t0 + 19_500))
+        assertEquals(0L, c.secondsUntilSmsFallback(phone, t0 + 20_000))
+        assertNull(c.secondsUntilSmsFallback("+79160000000", t0 + 20_000))
+        assertNull(c.secondsUntilSmsFallback(phone, t0 + CodeCooldown.CODE_LIFETIME_SECONDS * 1000))
+
+        c.recordSmsFallback()
+        assertNull(c.secondsUntilSmsFallback(phone, t0 + 30_000))
+        // A new code brings the offer back.
+        c.recordSent(phone, t0 + 60_000)
+        assertEquals(20L, c.secondsUntilSmsFallback(phone, t0 + 60_000))
+    }
+
     @Test fun liveCodeKeepsGetCodePressableInsideThePause() {
         val c = CodeCooldown()
         c.recordSent(phone, t0)

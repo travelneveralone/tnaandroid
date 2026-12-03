@@ -522,6 +522,17 @@ class AuthSession(
         }
     }
 
+    /// «Прислать код в SMS» (TNACloud 0212): the live code's 4 digits once more
+    /// as a plain SMS - the flash call did not come. Once per code; a refusal
+    /// is a [CodeRequestException] with the server's sentence (iOS AuthSession).
+    suspend fun requestCodeBySms(phone: String) = withContext(Dispatchers.IO) {
+        val digits = PhoneNumber.digits(phone)
+        val (code, text) = exchange("/functions/v1/login-code", """{"action":"sms","phone":"$digits"}""", bearer = null)
+        if (code !in 200..299) {
+            throw codeRequestError(code, text) ?: TnaException("Сервер ответил $code. Запрос не прошёл - можно повторить")
+        }
+    }
+
     suspend fun verify(phone: String, code: String): ReturningCustomer? = withContext(Dispatchers.IO) {
         val digits = PhoneNumber.digits(phone)
         val body = """{"type":"sms","phone":"$digits","token":"$code"}"""

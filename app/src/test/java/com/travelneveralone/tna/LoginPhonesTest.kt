@@ -21,7 +21,10 @@ class LoginPhonesTest {
         val sent = mutableListOf<String>()
         val confirmed = mutableListOf<String>()
         val removed = mutableListOf<String>()
+        var smsAsks = 0
+        var smsOutcome: LoginPhoneOutcome = LoginPhoneOutcome.Ok(null)
         override suspend fun list() = listed
+        override suspend fun sendCodeBySms(): LoginPhoneOutcome { smsAsks += 1; return smsOutcome }
         override suspend fun sendCode(phone: String): LoginPhoneOutcome { sent += phone; return sendOutcome }
         override suspend fun confirm(code: String): LoginPhoneOutcome { confirmed += code; return LoginPhoneOutcome.Ok(listed) }
         override suspend fun remove(phone: String): LoginPhoneOutcome { removed += phone; return LoginPhoneOutcome.Ok(listed) }
@@ -33,6 +36,40 @@ class LoginPhonesTest {
         assertEquals(listOf(anya, second), flow.phones)
         assertTrue(flow.loaded)
         assertFalse(flow.loadFailed)
+    }
+
+    @Test fun codeBySmsOffersAfterTheCallThenGoesOnce() = runBlocking {
+        val backend = Scripted(listed = listOf(anya))
+        var clock = 1_000_000L
+        val flow = LoginPhonesFlow(backend, nowMs = { clock })
+        assertNull(flow.secondsUntilSmsFallback())
+
+        flow.sendCode("+31686432839")
+        assertEquals(20L, flow.secondsUntilSmsFallback())
+        flow.sendCodeBySms()   // too early: nothing goes out
+        assertEquals(0, backend.smsAsks)
+
+        clock += LoginCode.SMS_FALLBACK_AFTER_SECONDS * 1000
+        assertEquals(0L, flow.secondsUntilSmsFallback())
+        flow.sendCodeBySms()
+        assertEquals(1, backend.smsAsks)
+        assertEquals(LoginCode.SMS_SENT, flow.smsNotice)
+        assertNull(flow.secondsUntilSmsFallback())
+        assertEquals(LoginPhonesFlow.Step.Code("+31686432839"), flow.step)
+    }
+
+    @Test fun codeBySmsRefusalIsShownAndEndsTheOffer() = runBlocking {
+        val backend = Scripted(listed = listOf(anya))
+        backend.smsOutcome = LoginPhoneOutcome.Refused("SMS с кодом уже отправили. Если не пришло, запроси новый код")
+        var clock = 1_000_000L
+        val flow = LoginPhonesFlow(backend, nowMs = { clock })
+        flow.sendCode("+31686432839")
+        clock += LoginCode.SMS_FALLBACK_AFTER_SECONDS * 1000
+
+        flow.sendCodeBySms()
+        assertEquals("SMS с кодом уже отправили. Если не пришло, запроси новый код", flow.error)
+        assertNull(flow.secondsUntilSmsFallback())
+        assertNull(flow.smsNotice)
     }
 
     @Test fun failedLoadWithNothingToShow() = runBlocking {

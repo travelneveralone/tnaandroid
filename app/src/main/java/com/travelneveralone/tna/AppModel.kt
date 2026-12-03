@@ -185,6 +185,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var loginBusy by mutableStateOf(false)
     /// The code step shows a code sent earlier (no new SMS went out).
     var loginCodeReused by mutableStateOf(false)
+    /// The live code went again as an SMS: the line that says so (0212).
+    var loginSmsNotice by mutableStateOf<String?>(null)
     /** Paces login codes (every one is a paid SMS): the resend countdown and
      *  reusing a code still alive. Here, not in the sheet, so closing and
      *  reopening the sheet does not reset it (iOS `AccountStore.codeCooldown`). */
@@ -1228,11 +1230,38 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /// Seconds until «Звонка нет? Прислать код в SMS»; null = not offered
+    /// (no live code, already asked, or a beta test number with a fixed code).
+    fun secondsUntilSmsFallback(nowMs: Long): Long? =
+        if (loginIsTestNumber) null else codeCooldown.secondsUntilSmsFallback(loginPhone, nowMs)
+
+    /// The live code once more, as an SMS: no call came (iOS `LoginView.sendBySms`).
+    /// A refusal ends the offer; a network failure does not.
+    fun requestCodeBySms() {
+        if (loginBusy) return
+        val phone = loginPhone
+        loginBusy = true
+        loginError = null
+        viewModelScope.launch {
+            runCatching { auth.requestCodeBySms(phone) }
+                .onSuccess {
+                    codeCooldown.recordSmsFallback()
+                    loginSmsNotice = LoginCode.SMS_SENT
+                }
+                .onFailure { error ->
+                    if (error is CodeRequestException) codeCooldown.recordSmsFallback()
+                    loginError = codeRequestFailureText(error)
+                }
+            loginBusy = false
+        }
+    }
+
     /// The code step for the number on screen, with an empty field (beta's
     /// canned numbers get their known code). [reused]: no SMS went out, the
     /// code sent earlier still works and the sheet says so.
     private fun openCodeStep(reused: Boolean = false) {
         loginError = null
+        loginSmsNotice = null
         loginCodeReused = reused
         loginCode = testLoginFor(loginPhone)?.code.orEmpty()
         loginStep = 1
@@ -1243,6 +1272,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun changeLoginNumber() {
         loginCode = ""
         loginError = null
+        loginSmsNotice = null
         loginStep = 0
     }
 

@@ -27,6 +27,9 @@ interface LoginPhonesBackend {
     suspend fun list(): List<LoginPhone>?
     suspend fun sendCode(phone: String): LoginPhoneOutcome
     suspend fun confirm(code: String): LoginPhoneOutcome
+    /// No call came: a fresh code goes to the pending number as an SMS
+    /// (TNACloud 0212), once per code.
+    suspend fun sendCodeBySms(): LoginPhoneOutcome
     suspend fun remove(phone: String): LoginPhoneOutcome
 }
 
@@ -76,6 +79,9 @@ class MockLoginPhones(
         return LoginPhoneOutcome.Ok(null)
     }
 
+    override suspend fun sendCodeBySms(): LoginPhoneOutcome =
+        if (pending == null) LoginPhoneOutcome.Refused("Сначала запроси код") else LoginPhoneOutcome.Ok(null)
+
     override suspend fun confirm(code: String): LoginPhoneOutcome {
         val phone = pending ?: return LoginPhoneOutcome.Refused("Сначала запроси код")
         if (code == "0000") return LoginPhoneOutcome.Refused("Неверный код")
@@ -98,6 +104,7 @@ class LoginPhonesFlow(
     private val backend: LoginPhonesBackend,
     /// The server moved the primary number: the profile header shows the new one.
     private val onPrimaryChanged: (String) -> Unit = {},
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
 ) {
     sealed interface Step {
         data object Numbers : Step
@@ -127,6 +134,40 @@ class LoginPhonesFlow(
     var notice by mutableStateOf<String?>(null)
         private set
     var code by mutableStateOf("")
+    /// When the code of the code step went out; null once «Прислать код в SMS»
+    /// was used for it (the offer is once per code).
+    private var codeSentAt by mutableStateOf<Long?>(null)
+    /// The code went again as an SMS: the line that says so.
+    var smsNotice by mutableStateOf<String?>(null)
+        private set
+
+    /// Seconds until «Звонка нет? Прислать код в SMS» shows; 0 = now, null =
+    /// not on offer (no code step, already asked, or the code is too old).
+    fun secondsUntilSmsFallback(now: Long = nowMs()): Long? {
+        if (step !is Step.Code) return null
+        val sent = codeSentAt ?: return null
+        val elapsed = now - sent
+        // The server keeps an attach code 10 minutes.
+        if (elapsed >= 600_000) return null
+        val left = LoginCode.SMS_FALLBACK_AFTER_SECONDS * 1000 - elapsed
+        return kotlin.math.ceil(left / 1000.0).toLong().coerceAtLeast(0)
+    }
+
+    /// No call came: a fresh code goes to the same number as an SMS.
+    suspend fun sendCodeBySms() {
+        if (busy || secondsUntilSmsFallback() != 0L) return
+        busy = true
+        error = null
+        try {
+            when (val result = backend.sendCodeBySms()) {
+                is LoginPhoneOutcome.Ok -> { code = ""; codeSentAt = null; smsNotice = LoginCode.SMS_SENT }
+                // Already sent, expired or offline: the way on is «Отправить ещё раз».
+                is LoginPhoneOutcome.Refused -> { codeSentAt = null; error = result.message }
+            }
+        } finally {
+            busy = false
+        }
+    }
 
     val canRemove: Boolean get() = phones.size > 1
     val canAddMore: Boolean get() = phones.size < MAX_PHONES
@@ -172,7 +213,7 @@ class LoginPhonesFlow(
         busy = true
         try {
             when (val result = backend.sendCode(phone)) {
-                is LoginPhoneOutcome.Ok -> { code = ""; step = Step.Code(phone) }
+                is LoginPhoneOutcome.Ok -> { code = ""; codeSentAt = nowMs(); smsNotice = null; step = Step.Code(phone) }
                 is LoginPhoneOutcome.Refused -> error = result.message
             }
         } finally {

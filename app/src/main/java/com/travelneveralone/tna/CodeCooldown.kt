@@ -31,6 +31,8 @@ class CodeCooldown {
     /// The last code that went out. Only this one can still be typed in.
     private var lastPhone: String? = null
     private var lastAt = 0L
+    /// «Прислать код в SMS» was used for the last code (once per code).
+    private var smsAsked = false
 
     /// A code went out to [phone].
     fun recordSent(phone: String, nowMs: Long) {
@@ -38,6 +40,20 @@ class CodeCooldown {
         nextAllowed[key] = nowMs + RESEND_SECONDS * 1000
         lastPhone = key
         lastAt = nowMs
+        smsAsked = false
+    }
+
+    /// Seconds until «Прислать код в SMS» for the live code to [phone]; 0 = now,
+    /// null = not on offer (no live code to this number, or it was asked once).
+    fun secondsUntilSmsFallback(phone: String, nowMs: Long): Long? {
+        if (smsAsked || !hasLiveCode(phone, nowMs)) return null
+        val leftMs = LoginCode.SMS_FALLBACK_AFTER_SECONDS * 1000 - (nowMs - lastAt)
+        return ceil(leftMs / 1000.0).toLong().coerceAtLeast(0)
+    }
+
+    /// The live code was asked for as an SMS: the offer goes away.
+    fun recordSmsFallback() {
+        smsAsked = true
     }
 
     /// The server refused and said when to come back (pause, daily limit).

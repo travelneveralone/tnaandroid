@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -281,6 +283,11 @@ fun LoginSheet(app: AppModel) {
                     }
                 }
                 Text(LoginCode.CALL_HINT, color = TnaColor.subtle, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                CodeBySms(
+                    notice = app.loginSmsNotice,
+                    offered = app.secondsUntilSmsFallback(now) == 0L,
+                    busy = app.loginBusy,
+                ) { app.requestCodeBySms() }
             }
             PrimaryButton(
                 if (app.loginBusy) "Проверяем…" else "Войти",
@@ -304,6 +311,27 @@ fun LoginSheet(app: AppModel) {
             }
         }
         app.loginError?.let { Text(it, color = TnaColor.danger, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+/// «Звонка нет? Прислать код в SMS» once the call had its time, then the line
+/// that the SMS went out (TNACloud 0212). Hidden while the call may still come.
+/// Shared by the login sheet and «Номера для входа».
+@Composable
+fun CodeBySms(notice: String?, offered: Boolean, busy: Boolean, onAsk: () -> Unit) {
+    when {
+        notice != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Filled.Sms, null, tint = TnaColor.ink, modifier = Modifier.size(16.dp))
+            Text(notice, color = TnaColor.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        offered -> Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy, onClick = onAsk).padding(vertical = 4.dp),
+        ) {
+            Icon(Icons.Filled.Sms, null, tint = TnaColor.accent, modifier = Modifier.size(16.dp))
+            Text(LoginCode.SMS_BUTTON, color = TnaColor.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
