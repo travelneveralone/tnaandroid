@@ -91,6 +91,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun onAppStart() {
         viewModelScope.launch { versionGate.refresh() }
         refreshPassportIfLoaded()
+        // Bonuses and bookings may have changed while we were away (TNA-201).
+        refreshBonuses()
         // Network back: whatever waits goes out by itself. Started here, not in
         // init, so every property the send touches already exists.
         if (outboxWatch == null) {
@@ -124,7 +126,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     var showSplash by mutableStateOf(true)
     var onboarded by mutableStateOf(prefs.getBoolean("onboarded", false))
-    var tab by mutableStateOf(AppTab.Tours)
+    /// Opening the profile tab re-reads the bonuses: a manager credits and
+    /// writes them off while the app is open (TNA-201, iOS `serverStateTick`).
+    var tab: AppTab
+        get() = tabState
+        set(value) {
+            tabState = value
+            if (value == AppTab.Profile) refreshBonuses()
+        }
+    private var tabState by mutableStateOf(AppTab.Tours)
     var role by mutableStateOf(UserRole.Client)
     var dmRoles by mutableStateOf<List<UserRole>?>(null)
     var startupStalled by mutableStateOf(false)
@@ -818,6 +828,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /// passport has been loaded at all - no loading a tab nobody opened.
     fun refreshPassportIfLoaded() {
         if (account.isRegistered && passport != PassportData.empty) loadPassport(fresh = true)
+    }
+
+    /// The bonus balance and history from the server (cached copy stays for
+    /// offline). Called on foreground and on the profile tab (TNA-201).
+    fun refreshBonuses() {
+        if (!account.isRegistered || AppConfig.useMock) return
+        viewModelScope.launch {
+            runCatching { repo.bonusSummary() }.getOrNull()?.let { bonus = it }
+            bonusLines = repo.bonusLines()
+        }
     }
 
     fun loadProfileBits() = viewModelScope.launch {

@@ -164,7 +164,9 @@ class TnaRepository(
         val raw = api.get("my_bookings", listOf(
             "select" to "id,note,status,people_count,created_at,departure_id,departures(label,tours(name))",
             "order" to "created_at.desc",
-        ), ttlSec = 60)
+        // READ_FRESH: a manager moves bookings while the app is open (TNA-201);
+        // offline or on an error the cached list still shows.
+        ), ttlSec = READ_FRESH)
         return json.parseToJsonElement(raw).arrayOrEmpty().mapNotNull { el ->
             val row = el.jsonObjectOrNull() ?: return@mapNotNull null
             val dep = row["departures"]?.jsonObjectOrNull()
@@ -397,7 +399,7 @@ class TnaRepository(
     /// Code discounts and bonus write-offs on the caller's bookings (`my_booking_bonuses`,
     /// price_total since TNACloud 0206). Empty before 0089 and on any error.
     suspend fun bookingBonuses(): List<BookingBonus> = runCatching {
-        json.parseToJsonElement(api.rpc("my_booking_bonuses", ttlSec = 60)).arrayOrEmpty().mapNotNull { el ->
+        json.parseToJsonElement(api.rpc("my_booking_bonuses", ttlSec = READ_FRESH)).arrayOrEmpty().mapNotNull { el ->
             val row = el.jsonObjectOrNull() ?: return@mapNotNull null
             BookingBonus(
                 bookingId = row.str("booking_id")?.let(UUID::fromString) ?: return@mapNotNull null,
@@ -410,7 +412,7 @@ class TnaRepository(
 
     /// Bonus ledger rows (`my_bonus_lines`); wording stays on the client (BonusCopy).
     suspend fun bonusLines(): List<BonusLine> = runCatching {
-        json.parseToJsonElement(api.rpc("my_bonus_lines", ttlSec = 60)).arrayOrEmpty().mapNotNull { el ->
+        json.parseToJsonElement(api.rpc("my_bonus_lines", ttlSec = READ_FRESH)).arrayOrEmpty().mapNotNull { el ->
             val row = el.jsonObjectOrNull() ?: return@mapNotNull null
             BonusLine(
                 id = row.str("id")?.let(UUID::fromString) ?: UUID.randomUUID(),
