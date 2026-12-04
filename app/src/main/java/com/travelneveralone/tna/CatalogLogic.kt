@@ -301,15 +301,18 @@ class BonusWish {
     /** Only while the 10-day window after the last trip is open. */
     val windowLine: String? get() = summary?.window?.let { windowLine(it) }
 
-    /** Line for the support chat (and so for amo); null unless ticked. */
+    /**
+     * Line for the support chat (and so for amo); null unless ticked.
+     * No sum (TNA-217): the balance changes after the request - a doubling on
+     * prepayment, a write-off - and amo would keep the old figure. Managers
+     * read the balance and its history in the admin panel only.
+     */
     val detailsLine: String?
-        get() {
-            val s = summary
-            if (!requested || s == null) return null
-            return "Бонусы: хочу списать, на счёте ${Money.rubles(s.available)}"
-        }
+        get() = if (requested) DETAILS_TEXT else null
 
     companion object {
+        const val DETAILS_TEXT = "Бонусы: хочу списать"
+
         private val monthsGenitive = listOf(
             "января", "февраля", "марта", "апреля", "мая", "июня",
             "июля", "августа", "сентября", "октября", "ноября", "декабря",

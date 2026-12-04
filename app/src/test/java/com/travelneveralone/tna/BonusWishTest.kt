@@ -36,7 +36,7 @@ class BonusWishTest {
         wish.apply(BonusSummary(available = 7_000, pending = 0, bound = true))
         wish.wanted = true
         assertTrue(wish.requested)
-        assertEquals("Бонусы: хочу списать, на счёте ${Money.rubles(7_000)}", wish.detailsLine)
+        assertEquals("Бонусы: хочу списать", wish.detailsLine)
         assertTrue(wish.balanceLine.startsWith("На счёте ${Money.rubles(7_000)}."))
         assertTrue(wish.balanceLine.contains("до 30% цены тура"))
     }
@@ -79,7 +79,7 @@ class BonusWishTest {
         assertFalse(form.details().any { it.startsWith("Бонусы:") })
         form.bonus.wanted = true
         assertTrue(form.request().bonusWanted)
-        assertEquals("Бонусы: хочу списать, на счёте ${Money.rubles(5_000)}", form.details().last())
+        assertEquals("Бонусы: хочу списать", form.details().last())
 
         val wait = BookingForm(tour, tour.departures.first().copy(spotsLeft = 0), "Петя", "+79990000014")
         wait.bonus.apply(BonusSummary(available = 5_000, pending = 0, bound = true))
