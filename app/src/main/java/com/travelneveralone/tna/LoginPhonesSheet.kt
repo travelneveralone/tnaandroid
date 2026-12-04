@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 fun LoginPhonesSheet(app: AppModel) {
     val scope = rememberCoroutineScope()
     val flow = remember {
-        LoginPhonesFlow(app.loginPhones) { phone -> app.account.phone = PhoneNumber.pretty(phone) }
+        LoginPhonesFlow(app.loginPhones, onPrimaryChanged = { phone -> app.account.phone = PhoneNumber.pretty(phone) })
     }
     var country by remember { mutableStateOf(app.loginCountry) }
     var national by remember { mutableStateOf("") }

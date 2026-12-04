@@ -146,7 +146,7 @@ class LoginPhonesTest {
 
     @Test fun removingThePrimaryUpdatesTheProfile() = runBlocking {
         val reported = mutableListOf<String>()
-        val flow = LoginPhonesFlow(MockLoginPhones(mutableListOf(anya, second))) { reported += it }
+        val flow = LoginPhonesFlow(MockLoginPhones(mutableListOf(anya, second)), onPrimaryChanged = { reported += it })
         flow.load()
         flow.remove(anya)
         assertEquals(listOf(LoginPhone("+31686432839", true)), flow.phones)
@@ -155,7 +155,7 @@ class LoginPhonesTest {
 
     @Test fun removingASecondNumberKeepsThePrimary() = runBlocking {
         val reported = mutableListOf<String>()
-        val flow = LoginPhonesFlow(MockLoginPhones(mutableListOf(anya, second))) { reported += it }
+        val flow = LoginPhonesFlow(MockLoginPhones(mutableListOf(anya, second)), onPrimaryChanged = { reported += it })
         flow.load()
         flow.remove(second)
         assertEquals(listOf(anya), flow.phones)
