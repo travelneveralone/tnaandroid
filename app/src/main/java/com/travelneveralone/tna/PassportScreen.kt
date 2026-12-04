@@ -108,7 +108,14 @@ fun PassportScreen(app: AppModel) {
             item { PassportHeader(app, data) }
             item { PassportMap(data.places, app.network.isOnline) }
             item { CountriesPassportCard(app.countries, app.tnaCountryCodes, app.travellerRank) { app.loadCountries(); app.sheet = Sheet.Countries } }
-            item { StatsGrid(data.stats) }
+            // Плитки - только поездки с TNA, «Мои страны» выше - все страны
+            // человека. Без заголовка «19 стран» и «0 стран» читаются как баг.
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    SectionTitle("С TNA", "#мои_туры")
+                    StatsGrid(data.stats)
+                }
+            }
             item { LevelCard(data) }
             item { StampsSection(data.stamps) }
             item { AchievementsSection(data.achievements, onOpen = { selected = it }, onAll = { allShown = true }) }
