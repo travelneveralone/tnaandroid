@@ -1,5 +1,8 @@
 package com.travelneveralone.tna
 
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.filled.Reviews
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CreditCard
@@ -390,8 +393,12 @@ fun NewsSheet(app: AppModel) {
         if (app.news.isEmpty()) {
             when (app.newsState) {
                 "loading" -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = TnaColor.accent) }
-                "failed" -> EmptyState(Icons.Filled.Newspaper, null, "Не удалось загрузить новости")
-                else -> EmptyState(Icons.Filled.Newspaper, null, "Пока новостей нет")
+                "failed" -> ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
+                    EmptyState(Icons.Filled.WifiOff, null, "Не удалось загрузить новости", muted = true)
+                }
+                else -> ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
+                    EmptyState(Icons.Filled.Newspaper, "Новостей пока нет", "Новые туры, даты и акции - всё будет здесь", hashtag = "#узнавай_первым")
+                }
             }
         }
         app.news.forEach { item ->
@@ -471,7 +478,19 @@ fun BookingsSheet(app: AppModel) {
         when (app.bookingsState) {
             "loading" -> if (app.bookings.isEmpty()) repeat(3) { SkeletonBlock(Modifier.fillMaxWidth().height(92.dp)) }
             "loaded" -> Unit
-            else -> if (app.bookings.isEmpty()) EmptyState(Icons.Filled.Luggage, null, app.bookingsState)
+            else -> if (app.bookings.isEmpty()) ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
+                // The one «nothing yet» message is an invitation; the rest are problems.
+                if (app.bookingsState == "Здесь появятся твои брони и оплаты") {
+                    val canBook = app.role.canBookAndEarn
+                    EmptyState(
+                        Icons.Filled.Luggage, "Броней пока нет", app.bookingsState,
+                        action = if (canBook) "Выбрать тур" else null,
+                        hashtag = "#путешествуй_не_один", actionIcon = Icons.Filled.Public,
+                    ) { app.sheet = null; app.tab = AppTab.Tours }
+                } else {
+                    EmptyState(Icons.Filled.WifiOff, null, app.bookingsState, muted = true)
+                }
+            }
         }
         app.bookings.forEach { booking ->
             val shape = RoundedCornerShape(20.dp)
@@ -656,7 +675,9 @@ fun ReviewsSheet(app: AppModel) {
             Text("О ПУТЕШЕСТВИЯХ С НАМИ", style = displayBrushStyle(20))
         }
         if (app.reviews.isEmpty()) {
-            EmptyState(Icons.Filled.StarRate, "Пока нет отзывов", "Будь первым - расскажи о своей поездке после возвращения.")
+            ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
+                EmptyState(Icons.Filled.Reviews, "Пока нет отзывов", "Будь первым - расскажи о своей поездке после возвращения", hashtag = "#путешествуй_не_один")
+            }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { app.reviews.forEach { ReviewCard(it, showTour = true) } }
         }
@@ -1319,7 +1340,7 @@ fun CompassSheet(app: AppModel) {
         "result" -> SheetColumn {
             val best = ranked.firstOrNull()
             if (best == null) {
-                EmptyState(Icons.Filled.Explore, "Каталог ещё грузится", "Попробуй через минуту.")
+                EmptyState(Icons.Filled.Explore, "Каталог ещё грузится", "Попробуй через минуту", compact = true, modifier = Modifier.padding(vertical = 40.dp))
                 return@SheetColumn
             }
             Text("ТВОЙ ТУР", style = displayStyle(30), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -1406,8 +1427,12 @@ fun ScheduleSheet(app: AppModel) {
         if (app.schedule.isEmpty()) {
             when (app.scheduleState) {
                 "loading" -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = TnaColor.accent) }
-                "failed" -> EmptyState(Icons.Filled.CalendarMonth, null, "Не удалось загрузить календарь")
-                else -> EmptyState(Icons.Filled.CalendarMonth, null, "Пока нет заездов")
+                "failed" -> ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
+                    EmptyState(Icons.Filled.WifiOff, null, "Не удалось загрузить календарь", muted = true)
+                }
+                else -> ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
+                    EmptyState(Icons.Filled.CalendarMonth, "Пока нет заездов", "Новые даты скоро появятся - загляни чуть позже", hashtag = "#скоро_в_путь")
+                }
             }
         }
         rows.groupBy { it.month }.toSortedMap().forEach { (month, items) ->
@@ -1517,7 +1542,7 @@ fun TripSheet(app: AppModel, trip: Trip) {
         SheetColumn {
             Text(trip.tourName.uppercase(), style = displayStyle(32))
             Text(listOf(trip.label, trip.countdown).filter { it.isNotBlank() }.joinToString(" · "), color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            EmptyState(Icons.Filled.Map, null, "Программа скоро появится")
+            EmptyState(Icons.Filled.Map, "Программа скоро появится", "Маршрут по дням появится здесь, как только его опубликуют", compact = true, modifier = Modifier.padding(top = 20.dp))
         }
     }
 }
@@ -1573,7 +1598,7 @@ fun ProgramSheet(app: AppModel, tour: Tour, trip: Trip? = null) {
         }
         SectionTitle("Программа заезда", "#день_за_днём")
         if (tour.program.isEmpty()) {
-            EmptyState(Icons.Filled.Map, null, "Программа скоро появится")
+            EmptyState(Icons.Filled.Map, "Программа скоро появится", "Маршрут по дням появится здесь, как только его опубликуют", compact = true, modifier = Modifier.padding(top = 20.dp))
         } else {
             val color = tour.colors.firstOrNull()?.let { Color.hex(it) } ?: TnaColor.accent
             val format = java.time.format.DateTimeFormatter.ofPattern("d MMM, EE", java.util.Locale("ru"))

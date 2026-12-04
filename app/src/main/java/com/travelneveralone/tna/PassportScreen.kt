@@ -1,5 +1,6 @@
 package com.travelneveralone.tna
 
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.WifiOff
@@ -371,13 +372,7 @@ private fun StampsSection(stamps: List<Stamp>) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionTitle("Штампы", "#мои_покорения")
         if (stamps.isEmpty()) {
-            Text(
-                "Штампов пока нет. После первого тура здесь появится твой первый штамп.",
-                color = TnaColor.subtle,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
+            EmptyState(Icons.Filled.Verified, "Штампов пока нет", "После первого тура здесь появится твой первый штамп", compact = true)
         } else {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp),
@@ -465,13 +460,7 @@ private fun LeaderboardSection(rows: List<LeaderboardEntry>, onOpen: (Leaderboar
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionTitle("Рейтинг", "#кто_дальше_уехал")
         if (rows.isEmpty()) {
-            Text(
-                "Рейтинг пока пуст. Съезди в тур - и попадёшь в таблицу первым!",
-                color = TnaColor.subtle,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
+            EmptyState(Icons.Filled.EmojiEvents, "Рейтинг пока пуст", "Съезди в тур - и попадёшь в таблицу первым!", compact = true)
         } else {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEach { row -> LeaderboardRow(row) { onOpen(row) } }

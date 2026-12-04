@@ -11,11 +11,36 @@ import java.util.Locale
 // Pure rules of the chats list. Port of TNAiOS Features/Chats/ChatListFormat.swift.
 
 /** Folders above the chats list (Telegram-style tabs). */
-enum class ChatFilter(val title: String, val emptyText: String) {
-    All("Все", "Здесь пока пусто"),
-    Trips("Заезды", "Чаты заездов появятся, когда ты поедешь в тур"),
-    Direct("Личные", "Личных переписок пока нет"),
-    Support("Поддержка", "Здесь пока пусто");
+enum class ChatFilter(val title: String) {
+    All("Все"),
+    Trips("Заезды"),
+    Direct("Личные"),
+    Support("Поддержка");
+
+    // Empty folder: title, one line of what will appear here and how, and the
+    // hashtag over the title. The icon is UI - see ChatScreens.kt.
+
+    val emptyTitle: String get() = when (this) {
+        All, Support -> "Здесь пока тихо"
+        Trips -> "Чатов заездов пока нет"
+        Direct -> "Личных переписок пока нет"
+    }
+
+    val emptyMessage: String get() = when (this) {
+        All -> "Поедешь в тур - и здесь появится чат твоей группы, с гидом и попутчиками"
+        Trips -> "Чат группы откроется, когда ты запишешься в тур. Там гид, попутчики и всё важное по поездке"
+        Direct -> "Напиши попутчику из списка участников заезда - переписка появится здесь"
+        Support -> "Если появится вопрос - мы на связи"
+    }
+
+    val emptyHashtag: String get() = when (this) {
+        All, Direct -> "#путешествуй_не_один"
+        Trips -> "#своя_компания"
+        Support -> "#служба_заботы"
+    }
+
+    /** Folders that fill up only after a trip get a «Выбрать тур» button. */
+    val emptyLeadsToTours: Boolean get() = this == All || this == Trips
 
     fun contains(t: ChatThread): Boolean = when (this) {
         All -> true

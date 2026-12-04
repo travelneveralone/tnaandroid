@@ -1,5 +1,10 @@
 package com.travelneveralone.tna
 
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.QuestionAnswer
+import androidx.compose.material.icons.filled.VolunteerActivism
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Download
@@ -141,7 +146,9 @@ fun ChatsScreen(app: AppModel) {
             contentPadding = PaddingValues(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
+            // Header + folder tabs. An empty folder shares one item with them so
+            // [ScreenCentered] knows how tall they are and centres on the screen.
+            val header: @Composable () -> Unit = {
                 Row(Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("ЧАТЫ", style = displayStyle(36), modifier = Modifier.weight(1f))
                     // Archive lives as an icon in the corner, not a fold at the bottom of the list.
@@ -154,14 +161,21 @@ fun ChatsScreen(app: AppModel) {
                     }
                 }
             }
-            item { ChatFilterBar(filter, app.threads) { filter = it } }
-            item {
-                if (list.isEmpty()) {
-                    EmptyFolder(filter)
-                } else {
-                    // One card, rows divided by hairlines (Telegram-style).
-                    ThreadCard(list, Modifier.padding(horizontal = 16.dp)) { ThreadButton(app, it) }
+            if (list.isEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        header()
+                        ChatFilterBar(filter, app.threads) { filter = it }
+                        ScreenCentered(bottomInset = 120.dp) {
+                            EmptyFolder(filter, toTours = app.role.canBookAndEarn) { app.tab = AppTab.Tours }
+                        }
+                    }
                 }
+            } else {
+                item { header() }
+                item { ChatFilterBar(filter, app.threads) { filter = it } }
+                // One card, rows divided by hairlines (Telegram-style).
+                item { ThreadCard(list, Modifier.padding(horizontal = 16.dp)) { ThreadButton(app, it) } }
             }
         }
     }
@@ -173,7 +187,7 @@ fun ChatsScreen(app: AppModel) {
                     Text("Готово", color = TnaColor.accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.pressable { archiveShown = false })
                 }
                 if (archived.isEmpty()) {
-                    Text("Архив пуст", color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 40.dp).fillMaxWidth(), textAlign = TextAlign.Center)
+                    EmptyState(Icons.Filled.Archive, "Архив пуст", "Сюда переезжают чаты завершённых заездов", compact = true, modifier = Modifier.padding(top = 40.dp))
                 }
                 if (archived.isNotEmpty()) {
                     ThreadCard(archived) { thread -> ThreadButton(app, thread) { archiveShown = false } }
@@ -228,16 +242,24 @@ private fun ChatFilterBar(selected: ChatFilter, threads: List<ChatThread>, onSel
     }
 }
 
-/// A folder without chats.
+/// A folder without chats. `key(filter)` replays the entrance on every tab switch.
 @Composable
-private fun EmptyFolder(filter: ChatFilter) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 40.dp).padding(top = 60.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(Icons.AutoMirrored.Filled.Chat, null, tint = TnaColor.subtle.copy(alpha = 0.6f), modifier = Modifier.size(30.dp))
-        Text(filter.emptyText, color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+private fun EmptyFolder(filter: ChatFilter, toTours: Boolean, onTours: () -> Unit) {
+    val icon = when (filter) {
+        ChatFilter.All -> Icons.Filled.Forum
+        ChatFilter.Trips -> Icons.Filled.Groups
+        ChatFilter.Direct -> Icons.Filled.QuestionAnswer
+        ChatFilter.Support -> Icons.Filled.VolunteerActivism
+    }
+    val withAction = filter.emptyLeadsToTours && toTours
+    key(filter) {
+        EmptyState(
+            icon, filter.emptyTitle, filter.emptyMessage,
+            action = if (withAction) "Выбрать тур" else null,
+            hashtag = filter.emptyHashtag,
+            actionIcon = Icons.Filled.Public,
+            onAction = onTours,
+        )
     }
 }
 

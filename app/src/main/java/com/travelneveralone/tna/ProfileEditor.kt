@@ -1,5 +1,6 @@
 package com.travelneveralone.tna
 
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.CheckCircle
 import android.graphics.Bitmap
@@ -430,8 +431,7 @@ fun CitizenshipField(value: String, onPick: (String) -> Unit) {
                 }
             } else if (found.isEmpty()) {
                 item {
-                    Text("Такой страны не нашли", color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 40.dp))
+                    EmptyState(Icons.Filled.Public, "Такой страны не нашли", "Проверь, нет ли опечатки", compact = true, modifier = Modifier.padding(top = 24.dp))
                 }
             } else {
                 item { Column(Modifier.padding(top = 8.dp)) { CitizenshipCard(found, value, pick) } }
@@ -490,10 +490,15 @@ fun CompanionsSheet(app: AppModel) {
         Text("ПОПУТЧИКИ", style = displayStyle(28))
         Text("Сохрани данные тех, для кого бронируешь билеты - семьи, детей. Не придётся вводить их каждый раз.", color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         if (app.companions.isEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Filled.GroupAdd, null, tint = TnaColor.subtle, modifier = Modifier.size(40.dp))
-                Text("Пока никого нет", color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            // Empty list carries its own «Добавить» in the middle of the screen.
+            ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
+                EmptyState(
+                    Icons.Filled.Groups, "Пока никого нет",
+                    "Добавь семью или друзей - при бронировании их данные подставятся сами",
+                    action = "Добавить попутчика", hashtag = "#путешествуй_не_один", actionIcon = Icons.Filled.Add,
+                ) { isNew = true; editing = TravelCompanion(lastName = "", firstName = "") }
             }
+            return@SheetColumn
         }
         app.companions.forEach { person ->
             CompanionRow(person) { isNew = false; editing = person }
@@ -655,11 +660,11 @@ fun TicketDataSheet(app: AppModel, onDismiss: () -> Unit, onSend: (List<TravelCo
         SheetColumn(spacing = 10) {
             Text("ДАННЫЕ ДЛЯ БИЛЕТА", style = displayStyle(28))
             if (entries.isEmpty()) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Filled.GroupAdd, null, tint = TnaColor.subtle, modifier = Modifier.size(36.dp))
-                    Text("Нет сохранённых данных", color = TnaColor.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Добавь попутчика здесь или заполни свой профиль - данные подставятся в следующий раз.", color = TnaColor.subtle, fontSize = 14.sp, textAlign = TextAlign.Center)
-                }
+                EmptyState(
+                    Icons.Filled.Groups, "Нет сохранённых данных",
+                    "Добавь попутчика здесь или заполни свой профиль - данные подставятся в следующий раз",
+                    compact = true, modifier = Modifier.padding(vertical = 20.dp),
+                )
             }
             entries.forEach { c ->
                 val isSelf = c.id == selfId

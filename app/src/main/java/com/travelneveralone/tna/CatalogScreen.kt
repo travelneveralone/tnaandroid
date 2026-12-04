@@ -1,5 +1,7 @@
 package com.travelneveralone.tna
 
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -119,6 +121,9 @@ fun CatalogScreen(app: AppModel) {
                         title = null,
                         text = app.catalogError ?: "Не вышло загрузить каталог",
                         action = "Повторить",
+                        muted = true,
+                        actionIcon = Icons.Filled.Refresh,
+                        modifier = Modifier.padding(vertical = 40.dp),
                     ) { app.loadCatalog() }
                 }
                 else -> {
@@ -534,18 +539,11 @@ private fun SearchField(value: String, onChange: (String) -> Unit, onDone: () ->
 
 @Composable
 private fun NoResults() {
-    Column(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Filled.Explore, null, tint = TnaColor.subtle, modifier = Modifier.size(34.dp))
-        Gap(10)
-        Text("Такого тура пока нет", color = TnaColor.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Text(
-            "Но мы можем собрать его под тебя - жми на карточку ниже",
-            color = TnaColor.subtle,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-        )
-    }
+    EmptyState(
+        Icons.Filled.TravelExplore, "Такого тура пока нет",
+        "Но мы можем собрать его под тебя - жми на карточку ниже",
+        compact = true, modifier = Modifier.padding(vertical = 16.dp),
+    )
 }
 
 @Composable

@@ -623,23 +623,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier, track: Color = T
     }
 }
 
-/// Icon + headline + body + optional CTA, centered. Empty/locked/error states.
-@Composable
-fun EmptyState(icon: ImageVector, title: String?, text: String, action: String? = null, modifier: Modifier = Modifier, onAction: () -> Unit = {}) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, tint = TnaColor.subtle, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(12.dp))
-        if (!title.isNullOrBlank()) {
-            Text(title, color = TnaColor.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
-        }
-        Text(text, color = TnaColor.subtle, fontWeight = FontWeight.Medium, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        if (action != null) {
-            Spacer(Modifier.height(14.dp))
-            Text(action, color = TnaColor.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.pressable(onClick = onAction).padding(8.dp))
-        }
-    }
-}
+// EmptyState lives in EmptyState.kt.
 
 /// Accent-gradient capsule CTA («Войти / регистрация»).
 @Composable
