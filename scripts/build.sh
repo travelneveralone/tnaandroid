@@ -8,8 +8,9 @@
 #                   without it: APK "TNA" (com.travelneveralone.android), prod backend,
 #                   the file you send to people directly (see ДИСТРИБУЦИЯ.md)
 #
-# With play-service-account.json the AAB is uploaded to Internal testing (see the end),
-# otherwise nothing is uploaded. The script builds,
+# With play-service-account.json the AAB is uploaded to Google Play (see the end):
+# prod to the closed test (track "alpha"), beta to Internal testing; TNA_TRACK
+# overrides the track. Without the key nothing is uploaded. The script builds,
 # copies the result to TNA-<env>-<build>.<apk|aab> next to Gradle's output,
 # prints where that file is and opens it in Finder.
 set -euo pipefail
@@ -56,14 +57,19 @@ fi
 [ -f "$OUT" ] || { echo "build finished but $OUT is missing" >&2; exit 1; }
 
 # With a Play service account key (play-service-account.json next to the project,
-# git-ignored, or $PLAY_KEY_PATH) a store bundle goes straight to Internal testing,
-# so testers get it from Google Play like a TestFlight build. TNA_NOTES sets the
-# "what's new" text, TNA_NO_UPLOAD=1 builds without uploading.
+# git-ignored, or $PLAY_KEY_PATH) a store bundle goes straight to Google Play, so
+# testers get it as an ordinary update, like a TestFlight build. prod lands on the
+# closed test (track "alpha" - the one that counts toward the 12 testers / 14 days
+# rule), beta on Internal testing. TNA_TRACK overrides the track (internal, alpha,
+# beta, production), TNA_NOTES sets the "what's new" text, TNA_NO_UPLOAD=1 builds
+# without uploading. Setup of the key: ДИСТРИБУЦИЯ.md, section 8.
 if [ "${OUT##*.}" = aab ] && [ -z "${TNA_NO_UPLOAD:-}" ] && { [ -n "${PLAY_KEY_PATH:-}" ] || [ -f play-service-account.json ]; }; then
   PKG="com.travelneveralone.android"
   [ "$ENV" = beta ] && PKG="$PKG.beta"
+  TRACK="${TNA_TRACK:-alpha}"
+  [ "$ENV" = beta ] && TRACK="${TNA_TRACK:-internal}"
   PLAY_KEY_PATH="${PLAY_KEY_PATH:-$ROOT/play-service-account.json}" \
-    node --input-type=module - --package "$PKG" --aab "$OUT" --track internal \
+    node --input-type=module - --package "$PKG" --aab "$OUT" --track "$TRACK" \
     --name "$TNA_BUILD" --notes "${TNA_NOTES:-Сборка $TNA_BUILD}" <<'PLAY_UPLOAD'
 // Google Play Developer API upload: edit -> bundle -> track release -> commit.
 // Auth is a service account invited in Play Console with "Release to testing tracks".
@@ -162,17 +168,29 @@ async function main() {
     release.status = "draft";
     await call(token, "PUT", `${app}/edits/${edit.id}/tracks/${a.track}`, { json: { track: a.track, releases: [release] } });
   }
-  await call(token, "POST", `${app}/edits/${edit.id}:commit`);
+  try {
+    await call(token, "POST", `${app}/edits/${edit.id}:commit`);
+  } catch (err) {
+    // Play refuses to auto-submit when the edit carries changes that need a
+    // manual "Send for review" (e.g. a pending declaration); commit anyway and
+    // leave the submit to the console.
+    if (!/changesNotSentForReview/i.test(err.apiMessage)) throw err;
+    await call(token, "POST", `${app}/edits/${edit.id}:commit?changesNotSentForReview=true`);
+    status = "not-sent";
+  }
 
   console.log(`versionCode ${bundle.versionCode} is on the ${a.track} track of ${a.package}`);
   if (status === "draft") {
-    console.log("Play saved it as a draft (the app is not published yet): Play Console → Testing → Internal testing → Edit release → Start rollout.");
+    console.log(`Play saved it as a draft (the app is not published yet): Play Console → Testing → ${a.track} → Edit release → Start rollout.`);
+  }
+  if (status === "not-sent") {
+    console.log("Uploaded, but Play wants a manual submit: Play Console → Publishing overview → Send changes for review.");
   }
 }
 
 main().catch((err) => { console.error(err.message); process.exit(1); });
 PLAY_UPLOAD
-  NOTE="uploaded to Play Console → $PKG → Internal testing; testers get it from Google Play"
+  NOTE="uploaded to Play Console → $PKG → track $TRACK; after Google's review testers get it as an update from Google Play"
 fi
 
 # The file people get carries its build number, so a tester can see which one
