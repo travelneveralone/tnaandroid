@@ -187,7 +187,7 @@ fun ChatsScreen(app: AppModel) {
                     Text("Готово", color = TnaColor.accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.pressable { archiveShown = false })
                 }
                 if (archived.isEmpty()) {
-                    EmptyState(Icons.Filled.Archive, "Архив пуст", "Сюда переезжают чаты завершённых заездов", compact = true, modifier = Modifier.padding(top = 40.dp))
+                    EmptyState(Icons.Filled.Archive, "Архив пуст", "Сюда переезжают чаты завершённых заездов", compact = true, scene = EmptyScene.PaperPlane, modifier = Modifier.padding(top = 40.dp))
                 }
                 if (archived.isNotEmpty()) {
                     ThreadCard(archived) { thread -> ThreadButton(app, thread) { archiveShown = false } }
@@ -257,6 +257,12 @@ private fun EmptyFolder(filter: ChatFilter, toTours: Boolean, onTours: () -> Uni
             icon, filter.emptyTitle, filter.emptyMessage,
             action = if (withAction) "Выбрать тур" else null,
             hashtag = filter.emptyHashtag,
+            scene = when (filter) {
+                ChatFilter.All -> EmptyScene.Flight
+                ChatFilter.Trips -> EmptyScene.People
+                ChatFilter.Direct -> EmptyScene.PaperPlane
+                ChatFilter.Support -> EmptyScene.Pulse
+            },
             actionIcon = Icons.Filled.Public,
             onAction = onTours,
         )
@@ -806,19 +812,14 @@ private fun EmptyChatState(thread: ChatThread) {
         ChatThreadKind.Direct -> "Напиши первым - эту переписку больше никто не видит"
         ChatThreadKind.Community -> "Напиши первым"
     }
-    val tint = thread.colors.map { Color.hex(it) }.let { if (it.size >= 2) it else listOf(TnaColor.accent, TnaColor.accent) }
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(Modifier.size(76.dp).clip(CircleShape).background(Brush.linearGradient(tint.map { it.copy(alpha = 0.16f) })), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = TnaColor.subtle, modifier = Modifier.size(32.dp))
-        }
-        Gap(14)
-        Text(title, color = TnaColor.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Gap(6)
-        Text(hint, color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    // A group chat - travellers walking; a one-to-one - a paper plane.
+    val scene = when (thread.kind) {
+        ChatThreadKind.Trip, ChatThreadKind.Community -> EmptyScene.People
+        ChatThreadKind.Support -> EmptyScene.Pulse
+        ChatThreadKind.Direct -> EmptyScene.PaperPlane
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        EmptyState(icon, title, hint, scene = scene)
     }
 }
 

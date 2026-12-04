@@ -1,5 +1,7 @@
 package com.travelneveralone.tna
 
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FlightTakeoff
 import android.graphics.Paint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -724,15 +726,13 @@ fun CountriesSheet(app: AppModel) {
             }
             val items = CountryMapRules.filtered(CountryMapRules.allCountries, display, scope, continent, search, app.tnaCountryCodes)
             if (items.isEmpty()) {
-                Text(
-                    when (scope) {
-                        CountryListScope.Wants -> "Пока нет стран в «Хочу»."
-                        CountryListScope.Tna -> "Пока нет стран, где ты был с TNA."
-                        else -> "Ничего не нашлось."
-                    },
-                    color = TnaColor.subtle, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-                )
+                // Its own scene per chip.
+                val pad = Modifier.padding(vertical = 16.dp)
+                when (scope) {
+                    CountryListScope.Wants -> EmptyState(Icons.Filled.Favorite, "Список «Хочу» пуст", "Отмечай страны мечты - потом подберём под них тур", compact = true, scene = EmptyScene.Stars, modifier = pad)
+                    CountryListScope.Tna -> EmptyState(Icons.Filled.FlightTakeoff, "Стран с TNA пока нет", "Первый тур с нами - и здесь появится первый флаг", compact = true, scene = EmptyScene.Stamps, modifier = pad)
+                    else -> EmptyState(Icons.Filled.Public, "Ничего не нашлось", "Проверь, нет ли опечатки, или сбрось фильтр", compact = true, scene = EmptyScene.Compass, modifier = pad)
+                }
             }
             items.forEach { (code, name) ->
                 CountryRow(code, name, app.countries[code], display[code], code in app.tnaCountryCodes, onOpen = { show(code) }) { toggle(code, it) }

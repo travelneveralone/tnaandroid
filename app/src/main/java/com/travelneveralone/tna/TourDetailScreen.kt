@@ -1,5 +1,6 @@
 package com.travelneveralone.tna
 
+import androidx.compose.material.icons.filled.Reviews
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
@@ -328,25 +329,7 @@ private fun CompactBar(tour: Tour, onBack: () -> Unit) {
 
 @Composable
 private fun StatsRow(tour: Tour) {
-    Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatPill(Icons.Filled.CalendarMonth, "${tour.days}", pluralRU(tour.days, "день", "дня", "дней"), Modifier.weight(1f))
-        StatPill(Icons.Filled.Timeline, Money.grouped(tour.km), "км", Modifier.weight(1f))
-        StatPill(Icons.Filled.Landscape, Money.grouped(tour.maxAltitude), "м высота", Modifier.weight(1f))
-        StatPill(Icons.Filled.LocalFireDepartment, "•".repeat(tour.difficulty.coerceIn(0, 5)), "сложность", Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun StatPill(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String, modifier: Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(TnaColor.surface).border(1.dp, TnaColor.stroke, RoundedCornerShape(16.dp)).padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Icon(icon, null, tint = TnaColor.accent, modifier = Modifier.size(17.dp))
-        Text(value, color = TnaColor.ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Text(label, color = TnaColor.subtle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
+    TourFacts(tour, Modifier.padding(horizontal = 20.dp))
 }
 
 /// 1.5 dp dashed rounded outline (custom-dates chip, «Свои даты» button).
@@ -570,7 +553,10 @@ private fun ReviewsSection(model: TourDetailModel, onWrite: () -> Unit) {
             when (model.reviewsState) {
                 TourDetailModel.Reviews.Loading -> repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(92.dp), corner = 20) }
                 TourDetailModel.Reviews.Failed -> ReviewsPlaceholder("Не удалось загрузить отзывы")
-                TourDetailModel.Reviews.Empty -> ReviewsPlaceholder(if (model.canReview) "Пока нет отзывов - будь первым!" else "Пока нет отзывов")
+                TourDetailModel.Reviews.Empty -> EmptyState(
+                    Icons.Filled.Reviews, "Пока нет отзывов", if (model.canReview) "Будь первым - расскажи, как всё прошло" else null,
+                    compact = true, scene = EmptyScene.Stars, modifier = Modifier.padding(vertical = 8.dp),
+                )
                 TourDetailModel.Reviews.Loaded -> model.reviews.forEach { ReviewCard(it) }
             }
             if (model.canReview) {

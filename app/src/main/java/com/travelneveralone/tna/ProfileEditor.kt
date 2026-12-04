@@ -431,7 +431,7 @@ fun CitizenshipField(value: String, onPick: (String) -> Unit) {
                 }
             } else if (found.isEmpty()) {
                 item {
-                    EmptyState(Icons.Filled.Public, "Такой страны не нашли", "Проверь, нет ли опечатки", compact = true, modifier = Modifier.padding(top = 24.dp))
+                    EmptyState(Icons.Filled.Public, "Такой страны не нашли", "Проверь, нет ли опечатки", compact = true, scene = EmptyScene.Compass, modifier = Modifier.padding(top = 24.dp))
                 }
             } else {
                 item { Column(Modifier.padding(top = 8.dp)) { CitizenshipCard(found, value, pick) } }
@@ -495,7 +495,7 @@ fun CompanionsSheet(app: AppModel) {
                 EmptyState(
                     Icons.Filled.Groups, "Пока никого нет",
                     "Добавь семью или друзей - при бронировании их данные подставятся сами",
-                    action = "Добавить попутчика", hashtag = "#путешествуй_не_один", actionIcon = Icons.Filled.Add,
+                    action = "Добавить попутчика", hashtag = "#путешествуй_не_один", scene = EmptyScene.People, actionIcon = Icons.Filled.Add,
                 ) { isNew = true; editing = TravelCompanion(lastName = "", firstName = "") }
             }
             return@SheetColumn
@@ -663,7 +663,7 @@ fun TicketDataSheet(app: AppModel, onDismiss: () -> Unit, onSend: (List<TravelCo
                 EmptyState(
                     Icons.Filled.Groups, "Нет сохранённых данных",
                     "Добавь попутчика здесь или заполни свой профиль - данные подставятся в следующий раз",
-                    compact = true, modifier = Modifier.padding(vertical = 20.dp),
+                    compact = true, scene = EmptyScene.People, modifier = Modifier.padding(vertical = 20.dp),
                 )
             }
             entries.forEach { c ->

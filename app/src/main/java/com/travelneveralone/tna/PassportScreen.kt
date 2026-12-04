@@ -379,7 +379,7 @@ private fun StampsSection(stamps: List<Stamp>) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionTitle("Штампы", "#мои_покорения")
         if (stamps.isEmpty()) {
-            EmptyState(Icons.Filled.Verified, "Штампов пока нет", "После первого тура здесь появится твой первый штамп", compact = true)
+            EmptyState(Icons.Filled.Verified, "Штампов пока нет", "После первого тура здесь появится твой первый штамп", compact = true, scene = EmptyScene.Stamps)
         } else {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp),
@@ -467,7 +467,7 @@ private fun LeaderboardSection(rows: List<LeaderboardEntry>, onOpen: (Leaderboar
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionTitle("Рейтинг", "#кто_дальше_уехал")
         if (rows.isEmpty()) {
-            EmptyState(Icons.Filled.EmojiEvents, "Рейтинг пока пуст", "Съезди в тур - и попадёшь в таблицу первым!", compact = true)
+            EmptyState(Icons.Filled.EmojiEvents, "Рейтинг пока пуст", "Съезди в тур - и попадёшь в таблицу первым!", compact = true, scene = EmptyScene.Stars)
         } else {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEach { row -> LeaderboardRow(row) { onOpen(row) } }

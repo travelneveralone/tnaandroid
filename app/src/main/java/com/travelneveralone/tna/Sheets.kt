@@ -394,10 +394,10 @@ fun NewsSheet(app: AppModel) {
             when (app.newsState) {
                 "loading" -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = TnaColor.accent) }
                 "failed" -> ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
-                    EmptyState(Icons.Filled.WifiOff, null, "Не удалось загрузить новости", muted = true)
+                    EmptyState(Icons.Filled.WifiOff, null, "Не удалось загрузить новости", muted = true, scene = EmptyScene.Pulse)
                 }
                 else -> ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
-                    EmptyState(Icons.Filled.Newspaper, "Новостей пока нет", "Новые туры, даты и акции - всё будет здесь", hashtag = "#узнавай_первым")
+                    EmptyState(Icons.Filled.Newspaper, "Новостей пока нет", "Новые туры, даты и акции - всё будет здесь", hashtag = "#узнавай_первым", scene = EmptyScene.Sky)
                 }
             }
         }
@@ -485,10 +485,10 @@ fun BookingsSheet(app: AppModel) {
                     EmptyState(
                         Icons.Filled.Luggage, "Броней пока нет", app.bookingsState,
                         action = if (canBook) "Выбрать тур" else null,
-                        hashtag = "#путешествуй_не_один", actionIcon = Icons.Filled.Public,
+                        hashtag = "#путешествуй_не_один", scene = EmptyScene.Takeoff, actionIcon = Icons.Filled.Public,
                     ) { app.sheet = null; app.tab = AppTab.Tours }
                 } else {
-                    EmptyState(Icons.Filled.WifiOff, null, app.bookingsState, muted = true)
+                    EmptyState(Icons.Filled.WifiOff, null, app.bookingsState, muted = true, scene = EmptyScene.Pulse)
                 }
             }
         }
@@ -676,7 +676,7 @@ fun ReviewsSheet(app: AppModel) {
         }
         if (app.reviews.isEmpty()) {
             ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
-                EmptyState(Icons.Filled.Reviews, "Пока нет отзывов", "Будь первым - расскажи о своей поездке после возвращения", hashtag = "#путешествуй_не_один")
+                EmptyState(Icons.Filled.Reviews, "Пока нет отзывов", "Будь первым - расскажи о своей поездке после возвращения", hashtag = "#путешествуй_не_один", scene = EmptyScene.Stars)
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { app.reviews.forEach { ReviewCard(it, showTour = true) } }
@@ -1340,7 +1340,7 @@ fun CompassSheet(app: AppModel) {
         "result" -> SheetColumn {
             val best = ranked.firstOrNull()
             if (best == null) {
-                EmptyState(Icons.Filled.Explore, "Каталог ещё грузится", "Попробуй через минуту", compact = true, modifier = Modifier.padding(vertical = 40.dp))
+                EmptyState(Icons.Filled.Explore, "Каталог ещё грузится", "Попробуй через минуту", compact = true, scene = EmptyScene.Compass, modifier = Modifier.padding(vertical = 40.dp))
                 return@SheetColumn
             }
             Text("ТВОЙ ТУР", style = displayStyle(30), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -1428,10 +1428,10 @@ fun ScheduleSheet(app: AppModel) {
             when (app.scheduleState) {
                 "loading" -> Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = TnaColor.accent) }
                 "failed" -> ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
-                    EmptyState(Icons.Filled.WifiOff, null, "Не удалось загрузить календарь", muted = true)
+                    EmptyState(Icons.Filled.WifiOff, null, "Не удалось загрузить календарь", muted = true, scene = EmptyScene.Pulse)
                 }
                 else -> ScreenCentered(bottomInset = 32.dp, chrome = sheetChrome()) {
-                    EmptyState(Icons.Filled.CalendarMonth, "Пока нет заездов", "Новые даты скоро появятся - загляни чуть позже", hashtag = "#скоро_в_путь")
+                    EmptyState(Icons.Filled.CalendarMonth, "Пока нет заездов", "Новые даты скоро появятся - загляни чуть позже", hashtag = "#скоро_в_путь", scene = EmptyScene.Takeoff)
                 }
             }
         }
@@ -1542,7 +1542,7 @@ fun TripSheet(app: AppModel, trip: Trip) {
         SheetColumn {
             Text(trip.tourName.uppercase(), style = displayStyle(32))
             Text(listOf(trip.label, trip.countdown).filter { it.isNotBlank() }.joinToString(" · "), color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            EmptyState(Icons.Filled.Map, "Программа скоро появится", "Маршрут по дням появится здесь, как только его опубликуют", compact = true, modifier = Modifier.padding(top = 20.dp))
+            EmptyState(Icons.Filled.Map, "Программа скоро появится", "Маршрут по дням появится здесь, как только его опубликуют", compact = true, scene = EmptyScene.Sky, modifier = Modifier.padding(top = 20.dp))
         }
     }
 }
@@ -1598,7 +1598,7 @@ fun ProgramSheet(app: AppModel, tour: Tour, trip: Trip? = null) {
         }
         SectionTitle("Программа заезда", "#день_за_днём")
         if (tour.program.isEmpty()) {
-            EmptyState(Icons.Filled.Map, "Программа скоро появится", "Маршрут по дням появится здесь, как только его опубликуют", compact = true, modifier = Modifier.padding(top = 20.dp))
+            EmptyState(Icons.Filled.Map, "Программа скоро появится", "Маршрут по дням появится здесь, как только его опубликуют", compact = true, scene = EmptyScene.Sky, modifier = Modifier.padding(top = 20.dp))
         } else {
             val color = tour.colors.firstOrNull()?.let { Color.hex(it) } ?: TnaColor.accent
             val format = java.time.format.DateTimeFormatter.ofPattern("d MMM, EE", java.util.Locale("ru"))

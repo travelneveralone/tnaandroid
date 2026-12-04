@@ -122,6 +122,7 @@ fun CatalogScreen(app: AppModel) {
                         text = app.catalogError ?: "Не вышло загрузить каталог",
                         action = "Повторить",
                         muted = true,
+                        scene = EmptyScene.Pulse,
                         actionIcon = Icons.Filled.Refresh,
                         modifier = Modifier.padding(vertical = 40.dp),
                     ) { app.loadCatalog() }
@@ -542,7 +543,7 @@ private fun NoResults() {
     EmptyState(
         Icons.Filled.TravelExplore, "Такого тура пока нет",
         "Но мы можем собрать его под тебя - жми на карточку ниже",
-        compact = true, modifier = Modifier.padding(vertical = 16.dp),
+        compact = true, scene = EmptyScene.Compass, modifier = Modifier.padding(vertical = 16.dp),
     )
 }
 

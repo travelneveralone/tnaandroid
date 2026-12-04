@@ -1,5 +1,6 @@
 package com.travelneveralone.tna
 
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -204,8 +205,7 @@ private fun PhoneCountryPicker(selected: PhoneCountry, onDismiss: () -> Unit, on
                     header("Все страны"); rows("all", PhoneCountry.sortedByName)
                 }
                 results.isEmpty() -> item(key = "empty") {
-                    Text("Ничего не нашлось", color = TnaColor.subtle, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp))
+                    EmptyState(Icons.Filled.Public, "Ничего не нашлось", "Проверь, нет ли опечатки", compact = true, scene = EmptyScene.Compass, modifier = Modifier.padding(vertical = 24.dp))
                 }
                 else -> rows("hit", results)
             }
