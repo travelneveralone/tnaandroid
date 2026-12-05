@@ -108,12 +108,12 @@ fun PassportScreen(app: AppModel) {
             item { PassportHeader(app, data) }
             item { PassportMap(data.places, app.network.isOnline) }
             item { CountriesPassportCard(app.countries, app.tnaCountryCodes, app.travellerRank) { app.loadCountries(); app.sheet = Sheet.Countries } }
-            // Плитки - только поездки с TNA, «Мои страны» выше - все страны
+            // Талон - только поездки с TNA, «Мои страны» выше - все страны
             // человека. Без заголовка «19 стран» и «0 стран» читаются как баг.
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     SectionTitle("С TNA", "#мои_туры")
-                    StatsGrid(data.stats)
+                    BoardingPassCard(data.stats) { app.tab = AppTab.Tours }
                 }
             }
             item { LevelCard(data) }
@@ -309,35 +309,6 @@ data class MapRegion(val minLon: Double, val minLat: Double, val lonSpan: Double
 
         private fun centered(lat: Double, lon: Double, latSpan: Double, lonSpan: Double) =
             MapRegion(lon - lonSpan / 2, lat - latSpan / 2, lonSpan, latSpan)
-    }
-}
-
-@Composable
-private fun StatsGrid(stats: List<StatItem>) {
-    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        stats.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { stat ->
-                    val shape = RoundedCornerShape(18.dp)
-                    Column(
-                        Modifier.weight(1f).clip(shape).background(TnaColor.surface).border(1.dp, TnaColor.stroke, shape).padding(vertical = 16.dp, horizontal = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(sfIcon(stat.icon), null, tint = TnaColor.accent, modifier = Modifier.size(18.dp))
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            RollingNumber(stat.value, 26)
-                            if (stat.unit.isNotBlank()) {
-                                Spacer(Modifier.width(2.dp))
-                                Text(stat.unit, color = TnaColor.subtle, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 3.dp))
-                            }
-                        }
-                        Text(stat.title, color = TnaColor.subtle, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
     }
 }
 
