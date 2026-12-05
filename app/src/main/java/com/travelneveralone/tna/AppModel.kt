@@ -90,6 +90,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /// build unblocks itself here (throttled inside the gate).
     fun onAppStart() {
         viewModelScope.launch { versionGate.refresh() }
+        retrySessionSyncIfStalled()
         refreshPassportIfLoaded()
         // Bonuses and bookings may have changed while we were away (TNA-201).
         refreshBonuses()
@@ -97,7 +98,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         // init, so every property the send touches already exists.
         if (outboxWatch == null) {
             outboxWatch = viewModelScope.launch {
-                androidx.compose.runtime.snapshotFlow { network.isOnline }.collect { if (it) flushOutbox() }
+                androidx.compose.runtime.snapshotFlow { network.isOnline }.collect {
+                    if (it) { flushOutbox(); retrySessionSyncIfStalled() }
+                }
             }
         }
     }
@@ -223,6 +226,22 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         loadCatalog()
         viewModelScope.launch { versionGate.refresh(force = true) }
         viewModelScope.launch {
+            syncSession()
+            loadRole()
+            loadChats()
+        }
+    }
+
+    /// Guards `syncSession()` against overlapping runs (launch check still
+    /// waiting while a foreground or reconnect retry fires).
+    private var sessionSyncInFlight = false
+
+    /// Checks the session against the server and sets `startupStalled` from the
+    /// answer (iOS `AppCoordinator.syncSession`).
+    private suspend fun syncSession() {
+        if (sessionSyncInFlight) return
+        sessionSyncInFlight = true
+        try {
             val reachable = runCatching { auth.token() != null && network.isOnline }.getOrDefault(false)
             if (reachable) {
                 val anon = auth.sessionIsAnonymous()
@@ -231,10 +250,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     auth.currentPhone()?.let { account.phone = PhoneNumber.pretty(it) }
                     loadProfileBits()
                 }
-            } else startupStalled = true
-            loadRole()
-            loadChats()
+            }
+            startupStalled = !reachable
+        } finally {
+            sessionSyncInFlight = false
         }
+    }
+
+    /// A launch that could not reach the server must not keep the «Нет связи»
+    /// pill until the app is killed. Called on foreground and when the network
+    /// comes back; a no-op unless the launch check stalled (iOS parity).
+    private fun retrySessionSyncIfStalled() {
+        if (!startupStalled || !network.isOnline) return
+        viewModelScope.launch { syncSession() }
     }
 
     // MARK: carousel clips
